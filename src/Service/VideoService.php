@@ -7,6 +7,7 @@ use Psr\Log\LoggerInterface;
 final class VideoService
 {
     public function __construct(
+        private VideoRepositoryInterface $repository,
         private LoggerInterface $logger,
     ) {}
 
