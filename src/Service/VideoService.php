@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Entity\Video;
 use Psr\Log\LoggerInterface;
 
 final class VideoService
@@ -12,9 +13,18 @@ final class VideoService
     ) {}
 
 
-    public function getMessage(): string
+//    public function getMessage(): string
+//    {
+//        $this->logger->info('VideoService was called');
+//        return 'Video service work';
+//    }
+
+    public function find(int $id): ?Video
     {
-        $this->logger->info('VideoService was called');
-        return 'Video service work';
+
+        $this->logger->info('Finding video', ['id' => $id]);
+
+        return $this->repository->find($id);
+
     }
 }
