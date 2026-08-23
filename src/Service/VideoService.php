@@ -2,29 +2,28 @@
 
 namespace App\Service;
 
+use App\DTO\Video\CreateVideoDTO;
 use App\Entity\Video;
-use Psr\Log\LoggerInterface;
+use App\Repository\VideoRepositoryInterface;
 
 final class VideoService
 {
     public function __construct(
         private VideoRepositoryInterface $repository,
-        private LoggerInterface $logger,
     ) {}
 
+     public function getVideo(int $id): ?Video
+        {
+            return $this->repository->findById($id);
+        }
 
-//    public function getMessage(): string
-//    {
-//        $this->logger->info('VideoService was called');
-//        return 'Video service work';
-//    }
-
-    public function find(int $id): ?Video
+    public function createVideo(CreateVideoDTO $request): Video
     {
+        $video = new Video($request->title);
 
-        $this->logger->info('Finding video', ['id' => $id]);
+        $this->repository->save($video);
 
-        return $this->repository->find($id);
-
+        return $video;
     }
+
 }
