@@ -2,43 +2,69 @@
 
 namespace App\Controller;
 
+use App\DTO\Video\CreateVideoDTO;
 use App\Service\VideoService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
+#[Route("api/videos", name: "video")]
 final class VideoController extends AbstractController
 {
     public function __construct(
         private VideoService $videoService,
-    ) {}
-
-
-
-    #[Route('/videos', methods: ['GET'])]
-    public function index(Request $request): Response
+        private ValidatorInterface $validator,
+    )
     {
-//        return new Response(
-//            $this->videoService->getMessage()
-//        );
-
-        return new Response(
-            $request->getMethod() . ' ' . $request->getPathInfo(),
-        );
     }
 
-    #[Route('/videos/{id}', methods: ['GET'])]
-    public function show(int $id): Response
+    #[Route('/{id}', methods: ['GET'])]
+    public function show(int $id): JsonResponse
     {
-        $video = $this->videoService->find($id);
-
+        $video = $this->videoService->getVideo($id);
 
         if (null === $video) {
-            return new Response('Not Found', Response::HTTP_NOT_FOUND);
+            return new JsonResponse(['error' => 'Not Found'], Response::HTTP_NOT_FOUND);
         }
-        return new Response(
-            $video->getTitle(),
+        return new JsonResponse([
+            'id' => $video->id,
+            'title' => $video->title,
+        ]);
+    }
+
+    #[Route("", methods: ['POST'])]
+    public function create(Request $request): JsonResponse
+    {
+        $data = $request->toArray();
+
+        $dto = new CreateVideoDTO(
+            title: $data['title'] ?? '',
         );
+
+        $errors = $this->validator->validate($dto);
+
+
+//        if (!isset($data["title"]) || !is_string($data["title"])) {
+//            return new JsonResponse(
+//                ['error' => 'title is empty'],
+//                Response::HTTP_BAD_REQUEST
+//            );
+//        }
+
+        if (count($errors) > 0) {
+            return new JsonResponse([
+                'errors' => (string) $errors,
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $video = $this->videoService->createVideo($dto);
+
+        return new JsonResponse([
+            'id' => $video->id,
+            'title' => $video->title,
+        ], Response::HTTP_CREATED);
     }
 }
