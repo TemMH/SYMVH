@@ -1,0 +1,10 @@
+include:
+  - path: docker/nginx/compose.yaml
+    project_directory: .
+    env_file: docker/.env
+  - path: docker/php/compose.yaml
+    project_directory: .
+    env_file: docker/.env
+  - path: docker/database/compose.yaml
+    project_directory: .
+    env_file: docker/.env
