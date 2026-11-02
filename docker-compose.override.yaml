@@ -1,0 +1,34 @@
+services:
+  nginx:
+    image: nginx:stable-alpine
+    ports:
+      - "${NGINX_PORT:-8000}:80"
+    volumes:
+      - ./app/public:/app/public:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+  php-fpm:
+    build:
+      target: development
+    working_dir: /app
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=${POSTGRES_VERSION:-17}"
+      MAILER_DSN: smtp://mailpit:1025
+      APP_BASE_URL: "http://localhost:${NGINX_PORT:-8000}"
+    volumes:
+      - ./app:/app
+      - vendor_data:/app/vendor
+
+  database:
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-!ChangeMe!}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+
+  mailpit:
+    image: axllent/mailpit:v1.28
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+volumes:
+  vendor_data:
