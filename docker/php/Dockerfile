@@ -1,10 +1,24 @@
-FROM php:8.4-cli
+FROM php:8.4-fpm AS base
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev libxml2-dev \
-    && docker-php-ext-install pdo_pgsql zip dom xml xmlwriter \
+    && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev \
+    && docker-php-ext-install pdo_pgsql zip \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 WORKDIR /app
+
+FROM base AS development
+COPY docker/php/php.ini /usr/local/etc/php/conf.d/app.ini
+
+FROM base AS production
+COPY docker/php/php.prod.ini /usr/local/etc/php/conf.d/app.ini
+COPY app/ /app/
+RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --classmap-authoritative \
+    && mkdir -p var/cache var/log \
+    && chown -R www-data:www-data var
+
+FROM nginx:stable-alpine AS web-production
+COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=production /app/public /app/public

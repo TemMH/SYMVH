@@ -1,0 +1,33 @@
+name: symfonyskeletonvh-prod
+
+services:
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: web-production
+    ports:
+      - "127.0.0.1:${NGINX_PORT:-8080}:80"
+    restart: unless-stopped
+
+  php-fpm:
+    build:
+      target: production
+    user: www-data
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: '0'
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET in docker/.env.prod}
+      APP_BASE_URL: ${APP_BASE_URL:?Set APP_BASE_URL in docker/.env.prod}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in docker/.env.prod}
+      MAILER_DSN: ${MAILER_DSN:?Set MAILER_DSN in docker/.env.prod}
+    restart: unless-stopped
+
+  database:
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in docker/.env.prod}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in docker/.env.prod}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in docker/.env.prod}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d \"$$POSTGRES_DB\" -U \"$$POSTGRES_USER\""]
+    restart: unless-stopped
