@@ -32,6 +32,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     private ?\DateTimeImmutable $passwordResetExpiresAt = null;
 
+    #[ORM\Column(length: 80, nullable: true)]
+    private ?string $displayName = null;
+
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $bio = null;
+
+    #[ORM\Column(length: 40, nullable: true)]
+    private ?string $avatarFilename = null;
+
     public function __construct(
         #[ORM\Column(length: 254, unique: true)]
         private string $email,
@@ -46,6 +55,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getRoles(): array { return ['ROLE_USER']; }
     public function eraseCredentials(): void {}
     public function isVerified(): bool { return $this->isVerified; }
+    public function getDisplayName(): ?string { return $this->displayName; }
+    public function getBio(): ?string { return $this->bio; }
+    public function getAvatarFilename(): ?string { return $this->avatarFilename; }
+    public function setProfile(string $displayName, ?string $bio): void { $this->displayName = $displayName; $this->bio = $bio; }
+    public function setAvatarFilename(string $filename): void { $this->avatarFilename = $filename; }
 
     public function __serialize(): array
     {

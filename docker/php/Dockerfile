@@ -8,6 +8,7 @@ RUN apt-get update \
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 WORKDIR /app
+RUN mkdir -p /app/var/avatars && chown -R www-data:www-data /app/var
 
 FROM base AS development
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/app.ini
@@ -16,7 +17,7 @@ FROM base AS production
 COPY docker/php/php.prod.ini /usr/local/etc/php/conf.d/app.ini
 COPY app/ /app/
 RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --classmap-authoritative \
-    && mkdir -p var/cache var/log \
+    && mkdir -p var/cache var/log var/avatars \
     && chown -R www-data:www-data var
 
 FROM nginx:stable-alpine AS web-production
