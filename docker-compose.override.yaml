@@ -20,6 +20,8 @@ services:
       - vendor_data:/app/vendor
 
   database:
+    ports:
+      - "127.0.0.1:15432:5432"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-!ChangeMe!}
