@@ -44,6 +44,8 @@ The `composer install` step is required on first startup because `/app/vendor` i
 
 Apply migrations to the development database with `docker compose exec php-fpm php bin/console doctrine:migrations:migrate --no-interaction`. Registration accepts JSON at `POST /api/register` with `email` and `password` fields; passwords must contain 12–72 bytes. Email is normalized to lowercase. Open `http://localhost:8025` to view locally intercepted verification emails; Mailpit does not send them to real recipients. Confirmation links are valid for 24 hours and can be used once. Request another link with `POST /api/verification-email/resend` and a JSON `email` field; issuing a new link invalidates the old one.
 
+After confirming the email, send JSON with `email` and `password` to `POST /api/login`. The server keeps the login in a session cookie. `GET /api/me` returns the current user's id, email and a CSRF token; it returns 401 when logged out. To log out, send `POST /api/logout` with the token in the `X-CSRF-Token` header and the session cookie. Login currently expects the normalized lowercase email. Rate limiting and production session/HTTPS settings are still required before public deployment.
+
 This is a local development flow. Nginx access logs omit query strings, but other logging and analytics must also avoid exposing tokens. Before a public launch, configure a real sender and trusted public URL, add rate limiting and reliable queued delivery, and require verified email during login. Confirmation is currently performed when the link is opened, so automated link scanners may also trigger it; replace this with an explicit confirmation action when building the interface.
 
 ## First learning step
