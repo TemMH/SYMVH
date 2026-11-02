@@ -26,6 +26,12 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     private ?\DateTimeImmutable $verificationExpiresAt = null;
 
+    #[ORM\Column(length: 64, nullable: true, unique: true)]
+    private ?string $passwordResetTokenHash = null;
+
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $passwordResetExpiresAt = null;
+
     public function __construct(
         #[ORM\Column(length: 254, unique: true)]
         private string $email,
