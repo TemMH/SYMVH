@@ -10,6 +10,8 @@ services:
     depends_on:
       database:
         condition: service_healthy
+    volumes:
+      - avatar_data:/app/var/avatars
 
   database:
     image: postgres:${POSTGRES_VERSION:-17}-alpine
@@ -23,3 +25,4 @@ services:
 
 volumes:
   database_data:
+  avatar_data:
