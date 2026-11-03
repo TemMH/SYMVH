@@ -12,6 +12,20 @@ services:
         condition: service_healthy
     volumes:
       - avatar_data:/app/var/avatars
+      - video_data:/app/var/videos
+
+  video-worker:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    user: www-data
+    command: php bin/console messenger:consume async --time-limit=3600 --memory-limit=256M
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    volumes:
+      - video_data:/app/var/videos
 
   database:
     image: postgres:${POSTGRES_VERSION:-17}-alpine
@@ -26,3 +40,4 @@ services:
 volumes:
   database_data:
   avatar_data:
+  video_data:

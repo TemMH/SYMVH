@@ -1,14 +1,14 @@
 FROM php:8.4-fpm AS base
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev \
+    && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev ffmpeg \
     && docker-php-ext-install pdo_pgsql zip \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 WORKDIR /app
-RUN mkdir -p /app/var/avatars && chown -R www-data:www-data /app/var
+RUN mkdir -p /app/var/avatars /app/var/videos && chown -R www-data:www-data /app/var
 
 FROM base AS development
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/app.ini

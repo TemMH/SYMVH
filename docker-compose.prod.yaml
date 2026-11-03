@@ -14,7 +14,7 @@ services:
     build:
       target: production
     user: www-data
-    environment:
+    environment: &production_app_environment
       APP_ENV: prod
       APP_DEBUG: '0'
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET in docker/.env.prod}
@@ -22,6 +22,11 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in docker/.env.prod}
       MAILER_DSN: ${MAILER_DSN:?Set MAILER_DSN in docker/.env.prod}
     restart: unless-stopped
+
+  video-worker:
+    build:
+      target: production
+    environment: *production_app_environment
 
   database:
     environment:

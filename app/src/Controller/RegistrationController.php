@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Entity\User;
-use App\Service\VerificationEmailSender;
+use App\Service\RegistrationService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -18,7 +16,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 final class RegistrationController
 {
     #[Route('/api/register', name: 'api_register', methods: ['POST'])]
-    public function __invoke(Request $request, EntityManagerInterface $em, ValidatorInterface $validator, VerificationEmailSender $sender): JsonResponse
+    public function __invoke(Request $request, ValidatorInterface $validator, RegistrationService $registration): JsonResponse
     {
         try {
             $data = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
@@ -37,16 +35,8 @@ final class RegistrationController
             return new JsonResponse(['error' => 'Invalid email or password'], 422);
         }
 
-        $hash = password_hash($password, PASSWORD_DEFAULT);
-        $user = new User($email, $hash);
-        $token = bin2hex(random_bytes(32));
-        $user->issueVerification($token, new \DateTimeImmutable('+24 hours', new \DateTimeZone('UTC')));
         try {
-            $em->wrapInTransaction(static function (EntityManagerInterface $em) use ($user, $sender, $token): void {
-                $em->persist($user);
-                $em->flush();
-                $sender->send($user, $token);
-            });
+            $user = $registration->register($email, $password);
         } catch (UniqueConstraintViolationException) {
             return new JsonResponse(['error' => 'Email is already registered'], 409);
         } catch (TransportExceptionInterface) {

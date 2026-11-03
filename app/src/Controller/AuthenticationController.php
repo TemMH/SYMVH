@@ -28,7 +28,13 @@ final class AuthenticationController
             return $this->userResponse(null);
         }
 
-        return new JsonResponse(['id' => $user->getId(), 'email' => $user->getEmail(), 'csrfToken' => $csrf->getToken('logout')->getValue(), 'profileCsrfToken' => $csrf->getToken('profile')->getValue()]);
+        return new JsonResponse([
+            'id' => $user->getId(),
+            'email' => $user->getEmail(),
+            'csrfToken' => $csrf->getToken('logout')->getValue(),
+            'profileCsrfToken' => $csrf->getToken('profile')->getValue(),
+            'videoCsrfToken' => $csrf->getToken('video')->getValue(),
+        ]);
     }
 
     #[Route('/api/logout', name: 'api_logout', methods: ['POST'])]

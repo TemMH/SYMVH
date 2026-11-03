@@ -11,10 +11,19 @@ services:
     build:
       target: development
     working_dir: /app
-    environment:
+    environment: &app_environment
       DATABASE_URL: "postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=${POSTGRES_VERSION:-17}"
       MAILER_DSN: smtp://mailpit:1025
       APP_BASE_URL: "http://localhost:${NGINX_PORT:-8000}"
+    volumes:
+      - ./app:/app
+      - vendor_data:/app/vendor
+
+  video-worker:
+    build:
+      target: development
+    working_dir: /app
+    environment: *app_environment
     volumes:
       - ./app:/app
       - vendor_data:/app/vendor
