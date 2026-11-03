@@ -48,18 +48,63 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         private string $password,
     ) {}
 
-    public function getId(): ?int { return $this->id; }
-    public function getEmail(): string { return $this->email; }
-    public function getUserIdentifier(): string { return $this->email; }
-    public function getPassword(): string { return $this->password; }
-    public function getRoles(): array { return ['ROLE_USER']; }
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getEmail(): string
+    {
+        return $this->email;
+    }
+
+    public function getUserIdentifier(): string
+    {
+        return $this->email;
+    }
+
+    public function getPassword(): string
+    {
+        return $this->password;
+    }
+
+    public function getRoles(): array
+    {
+        return ['ROLE_USER'];
+    }
+
     public function eraseCredentials(): void {}
-    public function isVerified(): bool { return $this->isVerified; }
-    public function getDisplayName(): ?string { return $this->displayName; }
-    public function getBio(): ?string { return $this->bio; }
-    public function getAvatarFilename(): ?string { return $this->avatarFilename; }
-    public function setProfile(string $displayName, ?string $bio): void { $this->displayName = $displayName; $this->bio = $bio; }
-    public function setAvatarFilename(string $filename): void { $this->avatarFilename = $filename; }
+
+    public function isVerified(): bool
+    {
+        return $this->isVerified;
+    }
+
+    public function getDisplayName(): ?string
+    {
+        return $this->displayName;
+    }
+
+    public function getBio(): ?string
+    {
+        return $this->bio;
+    }
+
+    public function getAvatarFilename(): ?string
+    {
+        return $this->avatarFilename;
+    }
+
+    public function setProfile(string $displayName, ?string $bio): void
+    {
+        $this->displayName = $displayName;
+        $this->bio = $bio;
+    }
+
+    public function setAvatarFilename(string $filename): void
+    {
+        $this->avatarFilename = $filename;
+    }
 
     public function __serialize(): array
     {
