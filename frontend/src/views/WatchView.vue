@@ -92,9 +92,9 @@ async function toggleSubscription() {
             </div>
             <div class="author-bar">
                 <span class="avatar-large"><UserRound :size="22" /></span>
-                <div class="author-details">
+                <RouterLink class="author-details" :to="`/users/${video.author.id}`">
                     <span>CREATOR</span><strong>{{ video.author.displayName || 'Creator' }}</strong>
-                </div>
+                </RouterLink>
                 <button
                     v-if="session.user && session.user.id !== video.author.id"
                     class="button button-outline compact"

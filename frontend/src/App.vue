@@ -66,8 +66,8 @@ async function logout() {
                         ><Plus :size="17" /><span>Upload video</span></RouterLink
                     >
                     <template v-if="session.user">
-                        <span class="user-label"
-                            ><UserRound :size="15" /> {{ session.user.email }}</span
+                        <RouterLink class="user-label" :to="`/users/${session.user.id}`"
+                            ><UserRound :size="15" /> My profile</RouterLink
                         >
                         <button
                             class="icon-button"
