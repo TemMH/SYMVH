@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Entity\Video;
+use App\Enum\VideoCategory;
 use App\Repository\VideoRepository;
 use App\Service\VideoService;
 use App\Service\VideoStorage;
@@ -38,15 +39,20 @@ final class VideoController
         }
         $title = $request->request->get('title');
         $file = $request->files->get('video');
+        $values = $request->request->all();
+        $description = $values['description'] ?? null;
+        $category = $values['category'] ?? null;
         if (
             !is_string($title) || trim($title) === '' || mb_strlen(trim($title)) > 120
             || !$file instanceof UploadedFile || !$file->isValid()
             || $file->getSize() > 500 * 1024 * 1024
             || !in_array($file->getMimeType(), ['video/mp4', 'video/webm', 'video/x-matroska'], true)
+            || ($description !== null && (!is_string($description) || mb_strlen($description) > 5000))
+            || ($category !== null && (!is_string($category) || VideoCategory::tryFrom($category) === null))
         ) {
             return new JsonResponse(['error' => 'Invalid title or video file'], 422);
         }
-        $video = $this->videos->upload($user, trim($title), $file);
+        $video = $this->videos->upload($user, trim($title), $file, $description, $category);
         return new JsonResponse($this->data($video), 202);
     }
 
@@ -105,6 +111,6 @@ final class VideoController
 
     private function data(Video $video): array
     {
-        return ['id' => $video->getId(), 'title' => $video->getTitle(), 'status' => $video->getStatus(), 'durationSeconds' => $video->getDurationSeconds()];
+        return ['id' => $video->getId(), 'title' => $video->getTitle(), 'description' => $video->getDescription(), 'category' => $video->getCategory(), 'status' => $video->getStatus(), 'durationSeconds' => $video->getDurationSeconds(), 'isPublic' => $video->isPublic()];
     }
 }

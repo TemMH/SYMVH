@@ -32,6 +32,7 @@ final class InspectVideoHandler
         $video->markProcessing();
         $this->em->flush();
         $this->processor->transcode($path);
+        $this->processor->createThumbnail($path);
         $video->markReady($duration);
         $this->em->flush();
     }

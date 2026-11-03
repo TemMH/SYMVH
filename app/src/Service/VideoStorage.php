@@ -36,4 +36,13 @@ final class VideoStorage
         $path = $this->directory.'/'.$filename.'.mp4';
         return is_file($path) ? $path : null;
     }
+
+    public function thumbnailPath(string $filename): ?string
+    {
+        if (!preg_match('/\A[a-f0-9]{32}\.bin\z/', $filename)) {
+            return null;
+        }
+        $path = $this->directory.'/'.$filename.'.jpg';
+        return is_file($path) ? $path : null;
+    }
 }
