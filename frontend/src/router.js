@@ -3,6 +3,7 @@ import CatalogView from './views/CatalogView.vue'
 import WatchView from './views/WatchView.vue'
 import AuthView from './views/AuthView.vue'
 import UploadView from './views/UploadView.vue'
+import ProfileView from './views/ProfileView.vue'
 
 export const router = createRouter({
     history: createWebHistory(),
@@ -14,6 +15,7 @@ export const router = createRouter({
         { path: '/forgot-password', name: 'forgot-password', component: AuthView },
         { path: '/reset-password', name: 'reset-password', component: AuthView },
         { path: '/upload', name: 'upload', component: UploadView },
+        { path: '/users/:id', name: 'profile', component: ProfileView },
         { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
     scrollBehavior: () => ({ top: 0 }),
