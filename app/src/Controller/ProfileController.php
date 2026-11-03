@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Repository\UserRepository;
+use App\Repository\AuthorSubscriptionRepository;
 use App\Service\AvatarStorage;
 use App\Service\ProfileService;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -24,6 +25,7 @@ final class ProfileController
         private readonly UserRepository $users,
         private readonly ProfileService $profiles,
         private readonly AvatarStorage $avatars,
+        private readonly AuthorSubscriptionRepository $subscriptions,
     ) {}
 
     #[Route('/api/users/{id}/profile', name: 'api_public_profile', requirements: ['id' => '\d+'], methods: ['GET'])]
@@ -89,6 +91,10 @@ final class ProfileController
 
     private function profile(User $user): array
     {
-        return ['id' => $user->getId(), 'displayName' => $user->getDisplayName(), 'bio' => $user->getBio(), 'avatarUrl' => $user->getAvatarFilename() === null ? null : '/api/users/'.$user->getId().'/avatar'];
+        $id = $user->getId();
+        if ($id === null) {
+            throw new \LogicException('User must have an ID');
+        }
+        return ['id' => $id, 'displayName' => $user->getDisplayName(), 'bio' => $user->getBio(), 'avatarUrl' => $user->getAvatarFilename() === null ? null : '/api/users/'.$id.'/avatar', 'subscriberCount' => $this->subscriptions->countSubscribers($id)];
     }
 }

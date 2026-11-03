@@ -34,6 +34,7 @@ final class AuthenticationController
             'csrfToken' => $csrf->getToken('logout')->getValue(),
             'profileCsrfToken' => $csrf->getToken('profile')->getValue(),
             'videoCsrfToken' => $csrf->getToken('video')->getValue(),
+            'subscriptionCsrfToken' => $csrf->getToken('subscription')->getValue(),
         ]);
     }
 
