@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use Doctrine\DBAL\Connection;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+final class VideoCatalogTest extends WebTestCase
+{
+    public function testCannotPublishSomeoneElsesVideoOrUnreadyVideo(): void
+    {
+        $client = static::createClient();
+        $db = static::getContainer()->get(Connection::class);
+        $owner = bin2hex(random_bytes(12)).'@example.org';
+        $other = bin2hex(random_bytes(12)).'@example.org';
+        foreach ([$owner, $other] as $email) {
+            $db->insert('app_user', ['email' => $email, 'password' => password_hash('correct horse battery staple', PASSWORD_DEFAULT), 'is_verified' => true]);
+        }
+        $ownerId = (int) $db->fetchOne('SELECT id FROM app_user WHERE email = ?', [$owner]);
+        $filename = bin2hex(random_bytes(16)).'.bin';
+        $db->insert('video', ['owner_id' => $ownerId, 'title' => 'Not ready', 'stored_filename' => $filename, 'status' => 'queued']);
+        $id = (int) $db->fetchOne('SELECT id FROM video WHERE stored_filename = ?', [$filename]);
+        try {
+            $client->request('POST', '/api/login', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode(['email' => $owner, 'password' => 'correct horse battery staple'], JSON_THROW_ON_ERROR));
+            $client->request('GET', '/api/me');
+            $me = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            $client->request('POST', '/api/videos/'.$id.'/publication', server: ['HTTP_X_CSRF_TOKEN' => $me['videoCsrfToken']]);
+            self::assertResponseStatusCodeSame(409);
+            $client->restart();
+            $client->request('POST', '/api/login', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode(['email' => $other, 'password' => 'correct horse battery staple'], JSON_THROW_ON_ERROR));
+            $client->request('GET', '/api/me');
+            $me = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            $client->request('POST', '/api/videos/'.$id.'/publication', server: ['HTTP_X_CSRF_TOKEN' => $me['videoCsrfToken']]);
+            self::assertResponseStatusCodeSame(404);
+            $client->request('GET', '/api/catalog/videos/'.$id);
+            self::assertResponseStatusCodeSame(404);
+        } finally {
+            $db->executeStatement('DELETE FROM video WHERE id = ?', [$id]);
+            $db->executeStatement('DELETE FROM app_user WHERE email IN (?, ?)', [$owner, $other]);
+        }
+    }
+
+    public function testCatalogPaginatesOnlyPublicReadyVideos(): void
+    {
+        $client = static::createClient();
+        $db = static::getContainer()->get(Connection::class);
+        $email = bin2hex(random_bytes(12)).'@example.org';
+        $db->insert('app_user', ['email' => $email, 'password' => password_hash('correct horse battery staple', PASSWORD_DEFAULT), 'is_verified' => true]);
+        $ownerId = (int) $db->fetchOne('SELECT id FROM app_user WHERE email = ?', [$email]);
+        $ids = [];
+        try {
+            foreach ([['ready', true], ['ready', true], ['queued', true], ['ready', false]] as [$status, $public]) {
+                $name = bin2hex(random_bytes(16)).'.bin';
+                $db->insert('video', ['owner_id' => $ownerId, 'title' => 'catalog', 'stored_filename' => $name, 'status' => $status, 'is_public' => $public ? 'true' : 'false']);
+                $ids[] = (int) $db->fetchOne('SELECT id FROM video WHERE stored_filename = ?', [$name]);
+            }
+            $client->request('GET', '/api/catalog/videos?limit=1');
+            self::assertResponseIsSuccessful();
+            $first = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($ids[1], $first['items'][0]['id']);
+            self::assertSame($ids[1], $first['nextBefore']);
+            $client->request('GET', '/api/catalog/videos?limit=1&before='.$first['nextBefore']);
+            self::assertResponseIsSuccessful();
+            $second = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($ids[0], $second['items'][0]['id']);
+            $client->request('GET', '/api/catalog/videos/'.$ids[2]);
+            self::assertResponseStatusCodeSame(404);
+            $client->request('GET', '/api/catalog/videos/'.$ids[3]);
+            self::assertResponseStatusCodeSame(404);
+            $client->request('GET', '/api/catalog/videos?limit=0');
+            self::assertResponseStatusCodeSame(400);
+        } finally {
+            $db->executeStatement('DELETE FROM video WHERE owner_id = ?', [$ownerId]);
+            $db->executeStatement('DELETE FROM app_user WHERE id = ?', [$ownerId]);
+        }
+    }
+
+    public function testOwnerPublishesReadyVideoAndCanWithdrawIt(): void
+    {
+        $client = static::createClient();
+        $db = static::getContainer()->get(Connection::class);
+        $email = bin2hex(random_bytes(12)).'@example.org';
+        $db->insert('app_user', ['email' => $email, 'password' => password_hash('correct horse battery staple', PASSWORD_DEFAULT), 'is_verified' => true]);
+        $ownerId = (int) $db->fetchOne('SELECT id FROM app_user WHERE email = ?', [$email]);
+        $filename = bin2hex(random_bytes(16)).'.bin';
+        $directory = static::getContainer()->getParameter('kernel.project_dir').'/var/videos';
+        if (!is_dir($directory)) { mkdir($directory, 0770, true); }
+        $path = $directory.'/'.$filename.'.mp4';
+        $thumbnail = $directory.'/'.$filename.'.jpg';
+        file_put_contents($path, str_repeat('x', 100));
+        file_put_contents($thumbnail, 'test thumbnail');
+        $db->insert('video', ['owner_id' => $ownerId, 'title' => 'Test public video', 'stored_filename' => $filename, 'status' => 'ready', 'duration_seconds' => 10, 'description' => 'Video description', 'category' => 'games']);
+        $id = (int) $db->fetchOne('SELECT id FROM video WHERE stored_filename = ?', [$filename]);
+        try {
+            $client->request('GET', '/api/catalog/videos/'.$id);
+            self::assertResponseStatusCodeSame(404);
+            $client->request('GET', '/api/catalog/videos/'.$id.'/play');
+            self::assertResponseStatusCodeSame(404);
+            $client->request('GET', '/api/catalog/videos/'.$id.'/thumbnail');
+            self::assertResponseStatusCodeSame(404);
+
+            $client->request('POST', '/api/videos/'.$id.'/publication');
+            self::assertResponseStatusCodeSame(401);
+            $client->request('POST', '/api/login', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode(['email' => $email, 'password' => 'correct horse battery staple'], JSON_THROW_ON_ERROR));
+            self::assertResponseIsSuccessful();
+            $client->request('GET', '/api/me');
+            $me = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            $client->request('POST', '/api/videos/'.$id.'/publication');
+            self::assertResponseStatusCodeSame(403);
+            $client->request('POST', '/api/videos/'.$id.'/publication', server: ['HTTP_X_CSRF_TOKEN' => $me['videoCsrfToken']]);
+            self::assertResponseIsSuccessful();
+            $client->restart();
+
+            $client->request('GET', '/api/catalog/videos?limit=1');
+            self::assertResponseIsSuccessful();
+            $page = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($id, $page['items'][0]['id']);
+            self::assertArrayNotHasKey('email', $page['items'][0]['author']);
+            $client->request('GET', '/api/catalog/videos/'.$id);
+            self::assertResponseIsSuccessful();
+            self::assertSame('Test public video', json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['title']);
+            $details = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame('Video description', $details['description']);
+            self::assertSame('games', $details['category']);
+            self::assertSame('/api/catalog/videos/'.$id.'/thumbnail', $details['thumbnailUrl']);
+            $client->request('GET', '/api/catalog/videos/'.$id.'/thumbnail');
+            self::assertResponseIsSuccessful();
+            self::assertResponseHeaderSame('Content-Type', 'image/jpeg');
+            $client->request('GET', '/api/catalog/videos?category=games&limit=1');
+            self::assertResponseIsSuccessful();
+            self::assertSame($id, json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['items'][0]['id']);
+            $client->request('GET', '/api/catalog/videos?category=unknown');
+            self::assertResponseStatusCodeSame(400);
+            $client->request('GET', '/api/catalog/videos/'.$id.'/play', server: ['HTTP_RANGE' => 'bytes=0-9']);
+            self::assertResponseStatusCodeSame(206);
+            self::assertResponseHeaderSame('Content-Range', 'bytes 0-9/100');
+
+            $client->request('POST', '/api/login', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode(['email' => $email, 'password' => 'correct horse battery staple'], JSON_THROW_ON_ERROR));
+            self::assertResponseIsSuccessful();
+            $client->request('GET', '/api/me');
+            $me = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            $client->request('DELETE', '/api/videos/'.$id.'/publication', server: ['HTTP_X_CSRF_TOKEN' => $me['videoCsrfToken']]);
+            self::assertResponseIsSuccessful();
+            $client->restart();
+            $client->request('GET', '/api/catalog/videos/'.$id.'/play');
+            self::assertResponseStatusCodeSame(404);
+            $client->request('GET', '/api/catalog/videos/'.$id.'/thumbnail');
+            self::assertResponseStatusCodeSame(404);
+        } finally {
+            $db->executeStatement('DELETE FROM video WHERE id = ?', [$id]);
+            $db->executeStatement('DELETE FROM app_user WHERE id = ?', [$ownerId]);
+            @unlink($path);
+            @unlink($thumbnail);
+        }
+    }
+}
