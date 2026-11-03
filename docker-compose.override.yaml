@@ -14,7 +14,7 @@ services:
     environment: &app_environment
       DATABASE_URL: "postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=${POSTGRES_VERSION:-17}"
       MAILER_DSN: smtp://mailpit:1025
-      APP_BASE_URL: "http://localhost:${NGINX_PORT:-8000}"
+      APP_BASE_URL: "http://localhost:${FRONTEND_PORT:-5173}"
     volumes:
       - ./app:/app
       - vendor_data:/app/vendor
@@ -41,5 +41,22 @@ services:
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
 
+  frontend:
+    image: node:24-alpine
+    working_dir: /frontend
+    command: sh -c "npm ci --no-audit --no-fund --prefer-offline --fetch-retries=1 --fetch-timeout=20000 && npm run dev"
+    environment:
+      VITE_API_TARGET: http://nginx
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend:/frontend
+      - frontend_node_modules:/frontend/node_modules
+      - frontend_npm_cache:/root/.npm
+    depends_on:
+      - nginx
+
 volumes:
   vendor_data:
+  frontend_node_modules:
+  frontend_npm_cache:

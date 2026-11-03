@@ -1,0 +1,20 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import CatalogView from './views/CatalogView.vue'
+import WatchView from './views/WatchView.vue'
+import AuthView from './views/AuthView.vue'
+import UploadView from './views/UploadView.vue'
+
+export const router = createRouter({
+    history: createWebHistory(),
+    routes: [
+        { path: '/', name: 'catalog', component: CatalogView },
+        { path: '/video/:id', name: 'watch', component: WatchView },
+        { path: '/login', name: 'login', component: AuthView },
+        { path: '/register', name: 'register', component: AuthView },
+        { path: '/forgot-password', name: 'forgot-password', component: AuthView },
+        { path: '/reset-password', name: 'reset-password', component: AuthView },
+        { path: '/upload', name: 'upload', component: UploadView },
+        { path: '/:pathMatch(.*)*', redirect: '/' },
+    ],
+    scrollBehavior: () => ({ top: 0 }),
+})
