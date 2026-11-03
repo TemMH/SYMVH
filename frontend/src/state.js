@@ -1,0 +1,20 @@
+import { reactive } from 'vue'
+import { request } from './api.js'
+
+export const session = reactive({ user: null, loading: true })
+export const player = reactive({ video: null })
+
+export async function refreshSession() {
+    try {
+        session.user = await request('/api/me')
+    } catch (error) {
+        session.user = null
+        if (error.status !== 401) throw error
+    } finally {
+        session.loading = false
+    }
+}
+
+export function openVideo(video) {
+    if (player.video?.id !== video.id) player.video = video
+}
