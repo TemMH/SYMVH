@@ -46,4 +46,22 @@ final class VideoProcessor
             }
         }
     }
+
+    public function createThumbnail(string $path): void
+    {
+        $output = $path.'.jpg';
+        $temporary = $output.'.'.bin2hex(random_bytes(8)).'.tmp.jpg';
+        try {
+            $process = new Process(['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-i', $path.'.mp4', '-frames:v', '1', '-vf', "scale=w='min(640,iw)':h=-2", '-q:v', '3', '-update', '1', $temporary]);
+            $process->setTimeout(60);
+            $process->mustRun();
+            if (!rename($temporary, $output)) {
+                throw new \RuntimeException('Cannot store video thumbnail');
+            }
+        } finally {
+            if (is_file($temporary)) {
+                @unlink($temporary);
+            }
+        }
+    }
 }

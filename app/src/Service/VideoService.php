@@ -19,11 +19,11 @@ final class VideoService
         private readonly MessageBusInterface $bus,
     ) {}
 
-    public function upload(User $user, string $title, UploadedFile $file): Video
+    public function upload(User $user, string $title, UploadedFile $file, ?string $description = null, ?string $category = null): Video
     {
         $filename = $this->storage->store($file);
         try {
-            $video = new Video($user, $title, $filename);
+            $video = new Video($user, $title, $filename, $description, $category);
             $this->em->wrapInTransaction(function (EntityManagerInterface $em) use ($video): void {
                 $em->persist($video);
                 $em->flush();

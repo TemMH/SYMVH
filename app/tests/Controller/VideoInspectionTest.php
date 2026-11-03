@@ -30,6 +30,7 @@ final class VideoInspectionTest extends KernelTestCase
                 $name = bin2hex(random_bytes(16)).'.bin';
                 $files[] = $directory.'/'.$name;
                 $files[] = $directory.'/'.$name.'.mp4';
+                $files[] = $directory.'/'.$name.'.jpg';
                 $process = new Process(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=s=16x16:r=1', '-t', (string) $seconds, '-c:v', 'mpeg4', '-f', 'mp4', $directory.'/'.$name]);
                 $process->mustRun();
                 $video = new Video($user, 'test', $name);
@@ -45,6 +46,10 @@ final class VideoInspectionTest extends KernelTestCase
                     $probe = new Process(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'default=noprint_wrappers=1:nokey=1', $directory.'/'.$name.'.mp4']);
                     $probe->mustRun();
                     self::assertSame('h264', trim($probe->getOutput()));
+                    self::assertFileExists($directory.'/'.$name.'.jpg');
+                    $image = getimagesize($directory.'/'.$name.'.jpg');
+                    self::assertIsArray($image);
+                    self::assertSame(IMAGETYPE_JPEG, $image[2]);
                 }
             }
         } finally {

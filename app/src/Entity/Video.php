@@ -20,6 +20,9 @@ class Video
     #[ORM\Column(nullable: true)]
     private ?int $durationSeconds = null;
 
+    #[ORM\Column(options: ['default' => false])]
+    private bool $isPublic = false;
+
     public function __construct(
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(nullable: false)]
@@ -28,6 +31,10 @@ class Video
         private string $title,
         #[ORM\Column(length: 36, unique: true)]
         private string $storedFilename,
+        #[ORM\Column(type: 'text', nullable: true)]
+        private ?string $description = null,
+        #[ORM\Column(length: 32, nullable: true)]
+        private ?string $category = null,
     ) {}
 
     public function getId(): ?int { return $this->id; }
@@ -36,6 +43,11 @@ class Video
     public function getStatus(): string { return $this->status; }
     public function getStoredFilename(): string { return $this->storedFilename; }
     public function getDurationSeconds(): ?int { return $this->durationSeconds; }
+    public function getDescription(): ?string { return $this->description; }
+    public function getCategory(): ?string { return $this->category; }
+    public function isPublic(): bool { return $this->isPublic; }
+    public function publish(): void { $this->isPublic = true; }
+    public function withdraw(): void { $this->isPublic = false; }
     public function markProcessing(): void { $this->status = 'processing'; }
     public function markReady(int $seconds): void { $this->status = 'ready'; $this->durationSeconds = $seconds; }
     public function markInvalid(): void { $this->status = 'invalid'; $this->durationSeconds = null; }

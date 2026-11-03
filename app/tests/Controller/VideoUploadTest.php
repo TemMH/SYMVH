@@ -31,10 +31,12 @@ final class VideoUploadTest extends WebTestCase
             $file = tempnam(sys_get_temp_dir(), 'video');
             self::assertIsString($file);
             file_put_contents($file, "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom");
-            $client->request('POST', '/api/videos', parameters: ['title' => 'first video'], files: ['video' => new UploadedFile($file, 'video.mp4', 'video/mp4', null, true)], server: ['HTTP_X_CSRF_TOKEN' => $me['videoCsrfToken']]);
+            $client->request('POST', '/api/videos', parameters: ['title' => 'first video', 'description' => 'Description', 'category' => 'games'], files: ['video' => new UploadedFile($file, 'video.mp4', 'video/mp4', null, true)], server: ['HTTP_X_CSRF_TOKEN' => $me['videoCsrfToken']]);
             self::assertResponseStatusCodeSame(202);
             $video = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
             self::assertSame('queued', $video['status']);
+            self::assertSame('games', $video['category']);
+            self::assertSame('Description', $video['description']);
             $client->request('GET', '/api/videos/'.$video['id']);
             self::assertResponseIsSuccessful();
             self::assertSame('first video', json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['title']);
