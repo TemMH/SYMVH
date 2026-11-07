@@ -1,0 +1,183 @@
+nelmio_api_doc:
+    documentation:
+        info:
+            title: K-PAC API
+            version: 1.0.0
+            description: |
+                API for K-PAC. Log in with POST /api/login in this browser, then call GET /api/me to obtain the CSRF tokens for protected actions.
+                The session cookie is managed by the browser. Use the token named in the operation's X-CSRF-Token description.
+                Tagged operations have detailed documentation; other detected routes are placeholders and will be documented incrementally.
+        components:
+            securitySchemes:
+                SessionCookie:
+                    type: apiKey
+                    in: cookie
+                    name: PHPSESSID
+                    description: Browser session established through POST /api/login. Browsers manage this cookie automatically.
+        paths:
+            /api/register:
+                post:
+                    tags: [Authentication]
+                    summary: Create an account
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [email, password]
+                                    properties:
+                                        email: { type: string, format: email }
+                                        password: { type: string, format: password, description: '12–72 bytes' }
+                    responses:
+                        201: { description: Account created; a verification email is sent }
+                        409: { description: Email is already registered }
+                        422: { description: Invalid email or password }
+            /api/login:
+                post:
+                    tags: [Authentication]
+                    summary: Log in with a verified account
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [email, password]
+                                    properties:
+                                        email: { type: string, format: email }
+                                        password: { type: string, format: password }
+                    responses:
+                        200: { description: Login succeeded and the browser receives a session cookie }
+                        401: { description: Login failed }
+                        429: { description: Too many login attempts }
+            /api/me:
+                get:
+                    tags: [Authentication]
+                    summary: Get the current user and CSRF tokens
+                    security: [{ SessionCookie: [] }]
+                    responses:
+                        200: { description: 'Current user and tokens for logout, profile, video and subscription actions' }
+                        401: { description: Authentication required }
+            /api/logout:
+                post:
+                    tags: [Authentication]
+                    summary: Log out
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: csrfToken from GET /api/me, schema: { type: string } }
+                    responses:
+                        200: { description: Session closed }
+                        403: { description: Invalid CSRF token }
+            /api/users/{id}/profile:
+                get:
+                    tags: [Profiles]
+                    summary: Get a public profile
+                    responses:
+                        200: { description: 'Public profile, including subscriber and public video counts' }
+                        404: { description: Profile not found }
+            /api/me/profile:
+                patch:
+                    tags: [Profiles]
+                    summary: Update your profile
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: profileCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [displayName]
+                                    properties:
+                                        displayName: { type: string, maxLength: 80 }
+                                        bio: { type: string, maxLength: 2000 }
+                    responses:
+                        200: { description: Updated profile }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        422: { description: Invalid profile }
+            /api/catalog/videos:
+                get:
+                    tags: [Videos]
+                    summary: Browse public videos
+                    responses:
+                        200: { description: Public video catalog }
+            /api/videos:
+                post:
+                    tags: [Videos]
+                    summary: Upload a video for processing
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: videoCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            multipart/form-data:
+                                schema:
+                                    type: object
+                                    required: [title, video]
+                                    properties:
+                                        title: { type: string, maxLength: 120 }
+                                        video: { type: string, format: binary, description: 'MP4, WebM or Matroska; up to 500 MiB' }
+                                        description: { type: string, maxLength: 5000 }
+                                        category: { type: string }
+                    responses:
+                        202: { description: Video accepted for processing }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        422: { description: Invalid title or video file }
+            /api/catalog/videos/{id}/comments:
+                get:
+                    tags: [Interactions]
+                    summary: List comments on a public video
+                    responses:
+                        200: { description: Comments and pagination cursor }
+                        404: { description: Video not found }
+                post:
+                    tags: [Interactions]
+                    summary: Comment on a public video
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: videoCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [body]
+                                    properties:
+                                        body: { type: string, maxLength: 2000 }
+                    responses:
+                        201: { description: Comment created }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        429: { description: Too many comments }
+            /api/catalog/videos/{id}/reports:
+                post:
+                    tags: [Interactions]
+                    summary: Report a video
+                    description: An authenticated user can report another user's video once.
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: videoCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [reason]
+                                    properties:
+                                        reason: { type: string, maxLength: 500 }
+                    responses:
+                        201: { description: Report saved }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        409: { description: Already reported or unavailable }
+                        422: { description: Invalid reason or own content }
+    areas:
+        path_patterns:
+            - ^/api(?!/doc(?:\.json)?$)
