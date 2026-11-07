@@ -116,6 +116,7 @@ final class VideoCatalogController
             'description' => $video->getDescription(),
             'category' => $video->getCategory(),
             'durationSeconds' => $video->getDurationSeconds(),
+            'viewCount' => $video->getViewCount(),
             'author' => ['id' => $author->getId(), 'displayName' => $author->getDisplayName()],
             'playUrl' => '/api/catalog/videos/'.$video->getId().'/play',
             'thumbnailUrl' => $this->storage->thumbnailPath($video->getStoredFilename()) === null ? null : '/api/catalog/videos/'.$video->getId().'/thumbnail',

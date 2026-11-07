@@ -3,7 +3,8 @@ import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowLeft, Check, Plus, UserRound } from '@lucide/vue'
 import { friendlyError, request } from '../api.js'
-import { openVideo, session } from '../state.js'
+import { openVideo, player, session } from '../state.js'
+import VideoEngagement from '../components/VideoEngagement.vue'
 
 const route = useRoute()
 const video = ref(null)
@@ -90,6 +91,7 @@ async function toggleSubscription() {
                 </div>
                 <span class="watch-index">VIDEO / {{ String(video.id).padStart(3, '0') }}</span>
             </div>
+            <p class="video-views">{{ player.video?.id === video.id ? player.video.viewCount : video.viewCount }} views</p>
             <div class="author-bar">
                 <span class="avatar-large"><UserRound :size="22" /></span>
                 <RouterLink class="author-details" :to="`/users/${video.author.id}`">
@@ -119,17 +121,7 @@ async function toggleSubscription() {
                 <span class="eyebrow muted">ABOUT THIS VIDEO</span>
                 <p>{{ video.description || 'The creator has not added a description yet.' }}</p>
             </div>
-            <section class="comments-preview" aria-labelledby="comments-heading">
-                <h2 id="comments-heading">Comments</h2>
-                <template v-if="!session.user && !session.loading">
-                    <div class="comments-blur" aria-hidden="true"><span></span><span></span><span></span></div>
-                    <div class="comments-prompt">
-                        <p>Comments are coming soon.</p>
-                        <RouterLink class="button button-light compact" :to="{ name: 'login', query: { redirect: route.fullPath } }">Log in</RouterLink>
-                    </div>
-                </template>
-                <p v-else-if="session.user" class="comments-notice">Comments are coming soon.</p>
-            </section>
+            <VideoEngagement :video-id="video.id" :author-id="video.author.id" :redirect="route.fullPath" />
         </template>
     </div>
 </template>
