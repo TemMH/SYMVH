@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, Camera, UserRound } from '@lucide/vue'
+import { Camera, UserRound } from '@lucide/vue'
 import { friendlyError, request } from '../api.js'
 import { session } from '../state.js'
+import AuthorVideos from '../components/AuthorVideos.vue'
 
 const route = useRoute()
 const profile = ref(null)
@@ -16,8 +17,11 @@ const busy = ref(false)
 const displayName = ref('')
 const bio = ref('')
 const avatarVersion = ref(0)
+const coverVersion = ref(0)
+const bioDialog = ref(null)
 const isOwner = computed(() => session.user && Number(route.params.id) === session.user.id)
 const avatarUrl = computed(() => profile.value?.avatarUrl ? `${profile.value.avatarUrl}?v=${avatarVersion.value}` : null)
+const coverUrl = computed(() => profile.value?.coverUrl ? `${profile.value.coverUrl}?v=${coverVersion.value}` : null)
 
 watch(() => route.params.id, async (id, _, onCleanup) => {
     const controller = new AbortController()
@@ -73,26 +77,27 @@ async function saveProfile() {
     }
 }
 
-async function changeAvatar(event) {
+async function changeImage(event, kind) {
     const selected = event.target.files?.[0]
     event.target.value = ''
     if (!selected || !isOwner.value || busy.value) return
     message.value = ''
     error.value = ''
     if (!['image/jpeg', 'image/png'].includes(selected.type) || selected.size > 2 * 1024 * 1024) {
-        error.value = 'Choose a JPEG or PNG image up to 2 MiB.'
+        error.value = 'Invalid image. Use JPEG or PNG up to 2 MiB and 4096 × 4096 pixels.'
         return
     }
     const id = profile.value.id
     const body = new FormData()
-    body.set('avatar', selected)
+    body.set(kind, selected)
     busy.value = true
     try {
-        const updated = await request('/api/me/avatar', { method: 'POST', token: session.user.profileCsrfToken, body })
+        const updated = await request(`/api/me/${kind}`, { method: 'POST', token: session.user.profileCsrfToken, body })
         if (profile.value?.id === id) {
             profile.value = updated
-            avatarVersion.value++
-            message.value = 'Profile picture updated.'
+            if (kind === 'avatar') avatarVersion.value++
+            else coverVersion.value++
+            message.value = kind === 'avatar' ? 'Profile picture updated.' : 'Cover picture updated.'
         }
     } catch (caught) {
         error.value = caught.status === 422 ? 'Invalid image. Use JPEG or PNG up to 2 MiB and 4096 × 4096 pixels.' : friendlyError(caught)
@@ -104,32 +109,34 @@ async function changeAvatar(event) {
 
 <template>
     <div class="profile-page">
-        <RouterLink class="back-link" to="/"><ArrowLeft :size="16" /> Back to catalog</RouterLink>
         <div v-if="loading" class="empty-state">Loading profile...</div>
         <div v-else-if="loadError" class="empty-state" role="alert">{{ loadError }}</div>
         <template v-else-if="profile">
+            <div class="profile-cover">
+                <img v-if="coverUrl" :src="coverUrl" alt="" />
+                <label v-if="isOwner" class="profile-cover-edit" title="Change cover picture">
+                    <span class="profile-cover-overlay" aria-hidden="true"><Camera :size="30" /></span>
+                    <input type="file" accept="image/jpeg,image/png" :disabled="busy" aria-label="Change cover picture" @change="changeImage($event, 'cover')" />
+                </label>
+            </div>
             <div class="profile-heading">
                 <label class="profile-avatar" :class="{ 'profile-avatar-editable': isOwner }">
                     <img v-if="avatarUrl" :src="avatarUrl" alt="Profile picture" />
                     <UserRound v-else :size="46" />
                     <template v-if="isOwner">
                         <span class="profile-avatar-overlay" aria-hidden="true"><Camera :size="27" /></span>
-                        <input type="file" accept="image/jpeg,image/png" :disabled="busy" aria-label="Change profile picture" aria-describedby="avatar-help" @change="changeAvatar" />
+                        <input type="file" accept="image/jpeg,image/png" :disabled="busy" aria-label="Change profile picture" @change="changeImage($event, 'avatar')" />
                     </template>
                 </label>
-                <div>
+                <div class="profile-intro">
                     <span class="eyebrow muted">K-PAC CREATOR</span>
                     <h1>{{ profile.displayName || 'Creator' }}<span class="heading-dot">.</span></h1>
-                    <p class="profile-count">{{ profile.subscriberCount }} {{ profile.subscriberCount === 1 ? 'subscriber' : 'subscribers' }}</p>
+                    <p class="profile-count">{{ profile.subscriberCount }} {{ profile.subscriberCount === 1 ? 'subscriber' : 'subscribers' }} · {{ profile.videoCount }} {{ profile.videoCount === 1 ? 'video' : 'videos' }}</p>
+                    <div class="profile-bio-row"><p class="profile-bio-preview">{{ profile.bio || 'No bio yet.' }}</p><button v-if="profile.bio" type="button" class="profile-more" @click="bioDialog.showModal()">More</button></div>
                 </div>
                 <button v-if="isOwner && !editing" class="button button-outline compact profile-edit" @click="editProfile">Edit profile</button>
             </div>
             <div class="profile-body">
-                <span class="eyebrow muted">ABOUT</span>
-                <p class="profile-bio">{{ profile.bio || 'No bio yet.' }}</p>
-                <template v-if="isOwner">
-                    <p id="avatar-help" class="form-help">JPEG or PNG · up to 2 MiB · max 4096 × 4096 pixels</p>
-                </template>
                 <p v-if="message" class="success-box" role="status">{{ message }}</p>
                 <p v-if="error" class="form-error" role="alert">{{ error }}</p>
                 <form v-if="editing && isOwner" class="profile-form" @submit.prevent="saveProfile">
@@ -141,6 +148,11 @@ async function changeAvatar(event) {
                     </div>
                 </form>
             </div>
+            <dialog ref="bioDialog" class="profile-dialog" aria-labelledby="profile-dialog-title" @click.self="bioDialog.close()">
+                <div class="profile-dialog-heading"><h2 id="profile-dialog-title">{{ profile.displayName || 'Creator' }}</h2><button type="button" class="icon-button" aria-label="Close" @click="bioDialog.close()">✕</button></div>
+                <p class="profile-bio">{{ profile.bio }}</p>
+            </dialog>
+            <AuthorVideos :author-id="profile.id" />
         </template>
     </div>
 </template>

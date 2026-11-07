@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { ArrowDownRight, ArrowRight, Clapperboard, LoaderCircle } from '@lucide/vue'
 import VideoCard from '../components/VideoCard.vue'
 import { request } from '../api.js'
+import { session } from '../state.js'
 
 const categories = [
     { value: '', label: 'All videos' },
@@ -63,9 +64,10 @@ watch(category, () => load())
                 <p>
                     Videos, ideas, and people worth discovering. Find your story on K-PAC.
                 </p>
-                <a class="button button-light" href="#catalog"
+                <a v-if="session.user" class="button button-light" href="#catalog"
                     >Explore videos <ArrowDownRight :size="17"
                 /></a>
+                <RouterLink v-else-if="!session.loading" class="button button-light" :to="{ name: 'login' }">Join K-PAC <ArrowRight :size="17" /></RouterLink>
             </div>
             <div class="hero-side">
                 <span>01 / 01</span><span>YOUR PERSPECTIVE<br />MATTERS</span>

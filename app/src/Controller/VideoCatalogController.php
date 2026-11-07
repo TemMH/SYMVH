@@ -34,13 +34,15 @@ final class VideoCatalogController
         $limitValue = $params['limit'] ?? '12';
         $beforeValue = $params['before'] ?? null;
         $category = $params['category'] ?? null;
+        $author = $params['author'] ?? null;
         if (!is_string($limitValue) || !ctype_digit($limitValue) || (int) $limitValue < 1 || (int) $limitValue > 50
             || ($beforeValue !== null && (!is_string($beforeValue) || !ctype_digit($beforeValue) || (int) $beforeValue < 1))
-            || ($category !== null && (!is_string($category) || VideoCategory::tryFrom($category) === null))) {
+            || ($category !== null && (!is_string($category) || VideoCategory::tryFrom($category) === null))
+            || ($author !== null && (!is_string($author) || !ctype_digit($author) || (int) $author < 1 || (int) $author > 2147483647))) {
             return new JsonResponse(['error' => 'Invalid pagination'], 400);
         }
         $limit = (int) $limitValue;
-        $videos = $this->videos->findPublicPage($limit + 1, $beforeValue === null ? null : (int) $beforeValue, $category);
+        $videos = $this->videos->findPublicPage($limit + 1, $beforeValue === null ? null : (int) $beforeValue, $category, $author === null ? null : (int) $author);
         $hasMore = count($videos) > $limit;
         if ($hasMore) {
             array_pop($videos);

@@ -35,4 +35,22 @@ final class ProfileService
         $this->avatars->remove($oldFilename);
         return true;
     }
+
+    public function updateCover(User $user, UploadedFile $file): bool
+    {
+        $filename = $this->avatars->store($file);
+        if ($filename === null) {
+            return false;
+        }
+        $oldFilename = $user->getCoverFilename();
+        try {
+            $user->setCoverFilename($filename);
+            $this->em->flush();
+        } catch (\Throwable $error) {
+            $this->avatars->remove($filename);
+            throw $error;
+        }
+        $this->avatars->remove($oldFilename);
+        return true;
+    }
 }

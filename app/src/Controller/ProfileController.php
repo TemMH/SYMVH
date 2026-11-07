@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use App\Repository\AuthorSubscriptionRepository;
+use App\Repository\VideoRepository;
 use App\Service\AvatarStorage;
 use App\Service\ProfileService;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -26,6 +27,7 @@ final class ProfileController
         private readonly ProfileService $profiles,
         private readonly AvatarStorage $avatars,
         private readonly AuthorSubscriptionRepository $subscriptions,
+        private readonly VideoRepository $videos,
     ) {}
 
     #[Route('/api/users/{id}/profile', name: 'api_public_profile', requirements: ['id' => '\d+'], methods: ['GET'])]
@@ -77,6 +79,34 @@ final class ProfileController
         return new JsonResponse($this->profile($user));
     }
 
+    #[Route('/api/me/cover', name: 'api_upload_cover', methods: ['POST'])]
+    public function uploadCover(Request $request, #[CurrentUser] ?User $user, CsrfTokenManagerInterface $csrf): JsonResponse
+    {
+        if ($user === null) {
+            return new JsonResponse(['error' => 'Authentication required'], 401);
+        }
+        if (!$csrf->isTokenValid(new CsrfToken('profile', (string) $request->headers->get('X-CSRF-Token')))) {
+            return new JsonResponse(['error' => 'Invalid CSRF token'], 403);
+        }
+        $file = $request->files->get('cover');
+        if (!$file instanceof UploadedFile || !$this->profiles->updateCover($user, $file)) {
+            return new JsonResponse(['error' => 'Invalid cover'], 422);
+        }
+        return new JsonResponse($this->profile($user));
+    }
+
+    #[Route('/api/users/{id}/cover', name: 'api_public_cover', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function cover(int $id): Response
+    {
+        $user = $this->users->find($id);
+        $name = $user instanceof User ? $user->getCoverFilename() : null;
+        $path = $this->avatars->path($name);
+        if ($path === null || $name === null) {
+            return new JsonResponse(['error' => 'Cover not found'], 404);
+        }
+        return new BinaryFileResponse($path, 200, ['Content-Type' => str_ends_with($name, '.png') ? 'image/png' : 'image/jpeg', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     #[Route('/api/users/{id}/avatar', name: 'api_public_avatar', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function avatar(int $id): Response
     {
@@ -95,6 +125,6 @@ final class ProfileController
         if ($id === null) {
             throw new \LogicException('User must have an ID');
         }
-        return ['id' => $id, 'displayName' => $user->getDisplayName(), 'bio' => $user->getBio(), 'avatarUrl' => $user->getAvatarFilename() === null ? null : '/api/users/'.$id.'/avatar', 'subscriberCount' => $this->subscriptions->countSubscribers($id)];
+        return ['id' => $id, 'displayName' => $user->getDisplayName(), 'bio' => $user->getBio(), 'avatarUrl' => $user->getAvatarFilename() === null ? null : '/api/users/'.$id.'/avatar', 'coverUrl' => $user->getCoverFilename() === null ? null : '/api/users/'.$id.'/cover', 'subscriberCount' => $this->subscriptions->countSubscribers($id), 'videoCount' => $this->videos->countPublicByAuthor($user)];
     }
 }
