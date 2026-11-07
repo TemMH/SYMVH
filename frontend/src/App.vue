@@ -1,16 +1,81 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowUpRight, Bell, Clapperboard, Compass, Film, GalleryVertical, Images, LogIn, LogOut, MessageCircle, Plus, UserRound, UsersRound, X } from '@lucide/vue'
 import { request } from './api.js'
 import { player, refreshSession, session } from './state.js'
+import { advancePlayback } from './playbackProgress.js'
 
 const route = useRoute()
 const router = useRouter()
 const sessionError = ref(false)
+let playbackProgress = { playedSeconds: 0, lastPosition: null }
+let viewSent = false
+let viewSending = false
+let viewToken = null
+let viewStarting = false
+let viewRetryAt = 0
+let viewTimer = null
 const activeWatch = computed(
     () => route.name === 'watch' && Number(route.params.id) === player.video?.id,
 )
+
+watch(() => player.video?.id, () => {
+    playbackProgress = { playedSeconds: 0, lastPosition: null }
+    viewSent = false
+    viewSending = false
+    viewToken = null
+    viewStarting = false
+    viewRetryAt = 0
+    clearTimeout(viewTimer)
+})
+onBeforeUnmount(() => clearTimeout(viewTimer))
+
+async function startView() {
+    if (!player.video || viewToken || viewStarting || viewSent || Date.now() < viewRetryAt) return
+    const current = player.video
+    viewStarting = true
+    try {
+        const result = await request(`/api/catalog/videos/${current.id}/views/start`, { method: 'POST' })
+        if (player.video === current) {
+            viewToken = result.token
+            if (playbackProgress.reached) void confirmView(current)
+        }
+    } catch {
+        if (player.video === current) viewRetryAt = Date.now() + 60000
+    } finally {
+        if (player.video === current) viewStarting = false
+    }
+}
+
+async function confirmView(current) {
+    if (player.video !== current || viewSent || viewSending || !viewToken || Date.now() < viewRetryAt) return
+    viewSending = true
+    try {
+        const result = await request(`/api/catalog/videos/${current.id}/views`, { method: 'POST', body: { token: viewToken } })
+        if (player.video === current) { current.viewCount = result.views; viewSent = true }
+    } catch (error) {
+        if (player.video === current) {
+            if (error.status === 400) { viewToken = null; viewRetryAt = Date.now() + 60000 }
+            else {
+                const delay = error.status === 425 ? 1500 : 60000
+                viewRetryAt = Date.now() + delay
+                clearTimeout(viewTimer)
+                viewTimer = setTimeout(() => confirmView(current), delay + 50)
+            }
+        }
+    } finally {
+        if (player.video === current) viewSending = false
+    }
+}
+
+async function recordPlayback(event) {
+    const video = event.target
+    playbackProgress = advancePlayback(playbackProgress, { position: video.currentTime, duration: video.duration, paused: video.paused, seeking: video.seeking, playbackRate: video.playbackRate })
+    if (!player.video || viewSent) return
+    if (!viewToken) await startView()
+    if (playbackProgress.reached && viewToken) await confirmView(player.video)
+}
 
 onMounted(async () => {
     try {
@@ -117,6 +182,9 @@ async function logout() {
                         controls
                         autoplay
                         playsinline
+                        @play="startView"
+                        @timeupdate="recordPlayback"
+                        @seeked="playbackProgress.lastPosition = null"
                     />
                 </section>
                 <RouterView />

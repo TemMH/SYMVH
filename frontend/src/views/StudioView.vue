@@ -42,6 +42,7 @@ watch(() => session.user?.id, async (id, _, onCleanup) => {
                 <div class="studio-metrics">
                     <div class="studio-metric"><span><Film :size="17" /> Total uploads</span><strong>{{ overview.videoCount }}</strong><small>All uploaded videos</small></div>
                     <div class="studio-metric"><span><Film :size="17" /> Published</span><strong>{{ overview.publishedCount }}</strong><small>Visible in your profile</small></div>
+                    <div class="studio-metric"><span><Film :size="17" /> Views</span><strong>{{ overview.viewCount }}</strong><small>Across your videos</small></div>
                     <div class="studio-metric"><span><UsersRound :size="17" /> Subscribers</span><strong>{{ overview.subscriberCount }}</strong><small>People following your channel</small></div>
                     <div class="studio-metric"><span><CircleAlert :size="17" /> Need attention</span><strong>{{ overview.failedCount }}</strong><small>Failed or invalid uploads</small></div>
                 </div>
