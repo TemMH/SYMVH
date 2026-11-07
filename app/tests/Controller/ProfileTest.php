@@ -25,6 +25,23 @@ final class ProfileTest extends WebTestCase
             self::assertResponseIsSuccessful();
             $client->request('GET', '/api/me');
             $me = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            $client->request('POST', '/api/me/cover');
+            self::assertResponseStatusCodeSame(403);
+            $invalidCover = tempnam(sys_get_temp_dir(), 'cover');
+            self::assertIsString($invalidCover);
+            file_put_contents($invalidCover, 'not an image');
+            $client->request('POST', '/api/me/cover', files: ['cover' => new UploadedFile($invalidCover, 'cover.png', 'image/png', null, true)], server: ['HTTP_X_CSRF_TOKEN' => $me['profileCsrfToken']]);
+            self::assertResponseStatusCodeSame(422);
+            @unlink($invalidCover);
+            $cover = tempnam(sys_get_temp_dir(), 'cover');
+            self::assertIsString($cover);
+            file_put_contents($cover, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', true));
+            $client->request('POST', '/api/me/cover', files: ['cover' => new UploadedFile($cover, 'cover.png', 'image/png', null, true)], server: ['HTTP_X_CSRF_TOKEN' => $me['profileCsrfToken']]);
+            self::assertResponseIsSuccessful();
+            self::assertSame('/api/users/'.$id.'/cover', json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['coverUrl']);
+            $client->request('GET', '/api/users/'.$id.'/cover');
+            self::assertResponseIsSuccessful();
+            self::assertResponseHeaderSame('Content-Type', 'image/png');
             $client->request('PATCH', '/api/me/profile', server: ['CONTENT_TYPE' => 'application/json'], content: $body);
             self::assertResponseStatusCodeSame(403);
             $client->request('PATCH', '/api/me/profile', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_CSRF_TOKEN' => $me['profileCsrfToken']], content: $body);
@@ -72,6 +89,8 @@ final class ProfileTest extends WebTestCase
         } finally {
             $filename = $db->fetchOne('SELECT avatar_filename FROM app_user WHERE email = ?', [$email]);
             if (is_string($filename)) { @unlink(static::getContainer()->getParameter('kernel.project_dir').'/var/avatars/'.$filename); }
+            $coverFilename = $db->fetchOne('SELECT cover_filename FROM app_user WHERE email = ?', [$email]);
+            if (is_string($coverFilename)) { @unlink(static::getContainer()->getParameter('kernel.project_dir').'/var/avatars/'.$coverFilename); }
             $db->executeStatement('DELETE FROM app_user WHERE email = ?', [$email]);
         }
     }

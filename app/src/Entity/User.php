@@ -41,6 +41,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 40, nullable: true)]
     private ?string $avatarFilename = null;
 
+    #[ORM\Column(length: 40, nullable: true)]
+    private ?string $coverFilename = null;
+
     public function __construct(
         #[ORM\Column(length: 254, unique: true)]
         private string $email,
@@ -104,6 +107,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setAvatarFilename(string $filename): void
     {
         $this->avatarFilename = $filename;
+    }
+
+    public function getCoverFilename(): ?string
+    {
+        return $this->coverFilename;
+    }
+
+    public function setCoverFilename(string $filename): void
+    {
+        $this->coverFilename = $filename;
     }
 
     public function __serialize(): array

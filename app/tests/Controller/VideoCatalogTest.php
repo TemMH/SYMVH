@@ -77,6 +77,45 @@ final class VideoCatalogTest extends WebTestCase
         }
     }
 
+    public function testCatalogFiltersByAuthorAndPaginatesPublicReadyVideos(): void
+    {
+        $client = static::createClient();
+        $db = static::getContainer()->get(Connection::class);
+        $emails = [bin2hex(random_bytes(12)).'@example.org', bin2hex(random_bytes(12)).'@example.org'];
+        $owners = [];
+        try {
+            foreach ($emails as $email) {
+                $db->insert('app_user', ['email' => $email, 'password' => 'unused', 'is_verified' => true]);
+                $owners[] = (int) $db->fetchOne('SELECT id FROM app_user WHERE email = ?', [$email]);
+            }
+            $ids = [];
+            foreach ([[$owners[0], 'ready', true], [$owners[0], 'ready', true], [$owners[0], 'queued', true], [$owners[0], 'ready', false], [$owners[1], 'ready', true]] as [$owner, $status, $public]) {
+                $filename = bin2hex(random_bytes(16)).'.bin';
+                $db->insert('video', ['owner_id' => $owner, 'title' => 'Author video', 'stored_filename' => $filename, 'status' => $status, 'is_public' => $public ? 'true' : 'false']);
+                $ids[] = (int) $db->fetchOne('SELECT id FROM video WHERE stored_filename = ?', [$filename]);
+            }
+            $client->request('GET', '/api/users/'.$owners[0].'/profile');
+            self::assertResponseIsSuccessful();
+            self::assertSame(2, json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['videoCount']);
+            $client->request('GET', '/api/catalog/videos?author='.$owners[0].'&limit=1');
+            self::assertResponseIsSuccessful();
+            $first = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($ids[1], $first['items'][0]['id']);
+            self::assertSame($ids[1], $first['nextBefore']);
+            $client->request('GET', '/api/catalog/videos?author='.$owners[0].'&limit=1&before='.$first['nextBefore']);
+            $second = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($ids[0], $second['items'][0]['id']);
+            self::assertNull($second['nextBefore']);
+            $client->request('GET', '/api/catalog/videos?author=0');
+            self::assertResponseStatusCodeSame(400);
+        } finally {
+            foreach ($owners as $owner) {
+                $db->executeStatement('DELETE FROM video WHERE owner_id = ?', [$owner]);
+                $db->executeStatement('DELETE FROM app_user WHERE id = ?', [$owner]);
+            }
+        }
+    }
+
     public function testOwnerPublishesReadyVideoAndCanWithdrawIt(): void
     {
         $client = static::createClient();

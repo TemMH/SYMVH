@@ -119,6 +119,17 @@ async function toggleSubscription() {
                 <span class="eyebrow muted">ABOUT THIS VIDEO</span>
                 <p>{{ video.description || 'The creator has not added a description yet.' }}</p>
             </div>
+            <section class="comments-preview" aria-labelledby="comments-heading">
+                <h2 id="comments-heading">Comments</h2>
+                <template v-if="!session.user && !session.loading">
+                    <div class="comments-blur" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <div class="comments-prompt">
+                        <p>Comments are coming soon.</p>
+                        <RouterLink class="button button-light compact" :to="{ name: 'login', query: { redirect: route.fullPath } }">Log in</RouterLink>
+                    </div>
+                </template>
+                <p v-else-if="session.user" class="comments-notice">Comments are coming soon.</p>
+            </section>
         </template>
     </div>
 </template>

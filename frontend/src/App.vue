@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowUpRight, Clapperboard, Compass, LogIn, LogOut, Plus, UserRound, X } from '@lucide/vue'
+import { ArrowUpRight, Bell, Clapperboard, Compass, GalleryVertical, Images, LogIn, LogOut, MessageCircle, Plus, UserRound, UsersRound, X } from '@lucide/vue'
 import { request } from './api.js'
 import { player, refreshSession, session } from './state.js'
 
@@ -32,8 +32,8 @@ async function logout() {
 </script>
 
 <template>
-    <div class="app-shell">
-        <aside class="rail" aria-label="Main navigation">
+    <div class="app-shell" :class="{ 'watch-shell': route.name === 'watch', 'guest-shell': !session.user }">
+        <aside v-if="session.user" class="rail" aria-label="Main navigation">
             <RouterLink class="brand-mark" to="/" aria-label="K-PAC — home"
                 >K<span>.</span></RouterLink
             >
@@ -46,6 +46,9 @@ async function logout() {
                 >
                     <Compass :size="21" /><span>Explore</span>
                 </RouterLink>
+                <button class="rail-link future-nav" disabled title="Short videos — coming soon" aria-label="Short videos — coming soon"><GalleryVertical :size="21" /></button>
+                <button class="rail-link future-nav" disabled title="Photos — coming soon" aria-label="Photos — coming soon"><Images :size="21" /></button>
+                <button class="rail-link future-nav" disabled title="Messages — coming soon" aria-label="Messages — coming soon"><MessageCircle :size="21" /></button>
                 <RouterLink
                     to="/upload"
                     class="rail-link"
@@ -59,7 +62,7 @@ async function logout() {
         </aside>
 
         <div class="page-shell">
-            <header class="topbar">
+            <header v-if="session.user" class="topbar">
                 <RouterLink class="wordmark" to="/">K-PAC<span> / VIDEO AND PEOPLE</span></RouterLink>
                 <div class="top-actions">
                     <RouterLink class="top-upload" to="/upload"
@@ -120,10 +123,18 @@ async function logout() {
 
             <footer class="footer">
                 <span>K-PAC © 2026</span
-                ><span
-                    >A place for stories worth sharing. <ArrowUpRight :size="14"
-                /></span>
+                ><span class="footer-message"
+                    >A place for stories worth sharing. <ArrowUpRight :size="14" />
+                    <RouterLink v-if="!session.user && !session.loading" class="footer-login" :to="{ name: 'login', query: { redirect: route.fullPath } }">Log in</RouterLink>
+                </span>
             </footer>
         </div>
+        <aside v-if="session.user" class="watch-rail-right" aria-label="Account navigation">
+            <RouterLink v-if="session.user" class="watch-rail-action" :to="`/users/${session.user.id}`" title="My profile" aria-label="My profile"><UserRound :size="24" /></RouterLink>
+            <RouterLink v-else class="watch-rail-action" to="/login" title="Log in" aria-label="Log in"><UserRound :size="24" /></RouterLink>
+            <button class="watch-rail-action" disabled title="Notifications — coming soon" aria-label="Notifications — coming soon"><Bell :size="24" /></button>
+            <button class="watch-rail-action" disabled title="Community — coming soon" aria-label="Community — coming soon"><UsersRound :size="24" /></button>
+            <button v-if="session.user" class="watch-rail-action watch-rail-logout" title="Log out" aria-label="Log out" @click="logout"><LogOut :size="24" /></button>
+        </aside>
     </div>
 </template>
