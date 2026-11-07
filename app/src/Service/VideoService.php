@@ -48,4 +48,10 @@ final class VideoService
             $this->bus->dispatch(new InspectVideo($id));
         });
     }
+
+    public function updateDetails(Video $video, string $title, ?string $description, ?string $category): void
+    {
+        $video->updateDetails($title, $description, $category);
+        $this->em->flush();
+    }
 }

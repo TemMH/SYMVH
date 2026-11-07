@@ -1283,6 +1283,9 @@ label small {
 .my-video-info p { margin: 8px 0 0; }
 .my-video-icon { display: grid; flex: 0 0 48px; height: 48px; place-items: center; border-radius: 8px; background: #493d30; color: var(--accent); }
 .my-video-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.my-video-editing { flex-wrap: wrap; }
+.video-edit-form { flex: 1 0 100%; margin-top: 6px; }
+.video-edit-form select { width: 100%; padding: 12px; color: #f2f1ec; background: #1d1f1d; border: 1px solid #40443e; }
 @media (max-width: 720px) { .my-videos-heading, .my-video { align-items: flex-start; flex-direction: column; } .rail-nav { gap: 12px; } }
 
 .studio-page { max-width: 1100px; margin: 0 auto; padding: 28px 0 80px; }
