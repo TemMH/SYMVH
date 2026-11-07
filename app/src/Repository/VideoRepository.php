@@ -33,6 +33,20 @@ final class VideoRepository extends ServiceEntityRepository
     }
 
     /** @return list<Video> */
+    public function findOwnedPage(User $owner, int $limit, ?int $before): array
+    {
+        $query = $this->createQueryBuilder('video')
+            ->where('video.owner = :owner')
+            ->setParameter('owner', $owner)
+            ->orderBy('video.id', 'DESC')
+            ->setMaxResults($limit);
+        if ($before !== null) {
+            $query->andWhere('video.id < :before')->setParameter('before', $before);
+        }
+        return $query->getQuery()->getResult();
+    }
+
+    /** @return list<Video> */
     public function findPublicPage(int $limit, ?int $before, ?string $category = null, ?int $authorId = null): array
     {
         $query = $this->createQueryBuilder('video')

@@ -28,6 +28,30 @@ final class VideoController
         private readonly VideoStorage $storage,
     ) {}
 
+    #[Route('/api/me/videos', name: 'api_my_videos', methods: ['GET'])]
+    public function index(Request $request, #[CurrentUser] ?User $user): JsonResponse
+    {
+        if ($user === null) {
+            return new JsonResponse(['error' => 'Authentication required'], 401);
+        }
+        $params = $request->query->all();
+        $limit = $params['limit'] ?? '12';
+        $before = $params['before'] ?? null;
+        if (!is_string($limit) || !ctype_digit($limit) || (int) $limit < 1 || (int) $limit > 50
+            || ($before !== null && (!is_string($before) || !ctype_digit($before) || (int) $before < 1 || (int) $before > 2147483647))) {
+            return new JsonResponse(['error' => 'Invalid pagination'], 400);
+        }
+        $videos = $this->repository->findOwnedPage($user, (int) $limit + 1, $before === null ? null : (int) $before);
+        $hasMore = count($videos) > (int) $limit;
+        if ($hasMore) {
+            array_pop($videos);
+        }
+        return new JsonResponse([
+            'items' => array_map($this->data(...), $videos),
+            'nextBefore' => $hasMore ? $videos[array_key_last($videos)]->getId() : null,
+        ]);
+    }
+
     #[Route('/api/videos', name: 'api_upload_video', methods: ['POST'])]
     public function upload(Request $request, #[CurrentUser] ?User $user, CsrfTokenManagerInterface $csrf): JsonResponse
     {

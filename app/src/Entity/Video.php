@@ -46,6 +46,12 @@ class Video
     public function getDescription(): ?string { return $this->description; }
     public function getCategory(): ?string { return $this->category; }
     public function isPublic(): bool { return $this->isPublic; }
+    public function updateDetails(string $title, ?string $description, ?string $category): void
+    {
+        $this->title = $title;
+        $this->description = $description;
+        $this->category = $category;
+    }
     public function publish(): void { $this->isPublic = true; }
     public function withdraw(): void { $this->isPublic = false; }
     public function markProcessing(): void { $this->status = 'processing'; }
