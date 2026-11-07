@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowUpRight, Bell, Clapperboard, Compass, GalleryVertical, Images, LogIn, LogOut, MessageCircle, Plus, UserRound, UsersRound, X } from '@lucide/vue'
+import { ArrowUpRight, Bell, Clapperboard, Compass, Film, GalleryVertical, Images, LogIn, LogOut, MessageCircle, Plus, UserRound, UsersRound, X } from '@lucide/vue'
 import { request } from './api.js'
 import { player, refreshSession, session } from './state.js'
 
@@ -49,6 +49,7 @@ async function logout() {
                 <button class="rail-link future-nav" disabled title="Short videos — coming soon" aria-label="Short videos — coming soon"><GalleryVertical :size="21" /></button>
                 <button class="rail-link future-nav" disabled title="Photos — coming soon" aria-label="Photos — coming soon"><Images :size="21" /></button>
                 <button class="rail-link future-nav" disabled title="Messages — coming soon" aria-label="Messages — coming soon"><MessageCircle :size="21" /></button>
+                <RouterLink to="/studio" class="rail-link" :class="{ active: ['studio', 'my-videos'].includes(route.name) }" title="Creator studio" aria-label="Creator studio"><Film :size="21" /><span>Studio</span></RouterLink>
                 <RouterLink
                     to="/upload"
                     class="rail-link"
