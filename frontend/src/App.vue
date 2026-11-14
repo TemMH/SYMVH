@@ -115,6 +115,7 @@ async function logout() {
                 <button class="rail-link future-nav" disabled title="Photos — coming soon" aria-label="Photos — coming soon"><Images :size="21" /></button>
                 <button class="rail-link future-nav" disabled title="Messages — coming soon" aria-label="Messages — coming soon"><MessageCircle :size="21" /></button>
                 <RouterLink to="/studio" class="rail-link" :class="{ active: ['studio', 'my-videos'].includes(route.name) }" title="Creator studio" aria-label="Creator studio"><Film :size="21" /><span>Studio</span></RouterLink>
+                <RouterLink v-if="session.user.roles?.includes('ROLE_MODERATOR')" to="/moderation" class="rail-link" :class="{ active: route.name === 'moderation' }" title="Moderation"><UsersRound :size="21" /><span>Moderation</span></RouterLink>
                 <RouterLink
                     to="/upload"
                     class="rail-link"

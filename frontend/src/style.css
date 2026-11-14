@@ -1329,4 +1329,8 @@ label small {
 .report-form { display: grid; gap: 16px; margin-top: 22px; }
 .report-form label { display: grid; gap: 8px; font-size: 13px; }
 .report-form textarea { width: 100%; resize: vertical; padding: 12px; color: #f2f1ec; background: #1d1f1d; border: 1px solid #40443e; border-radius: 8px; }
+.report-categories { display: grid; gap: 12px; padding: 0; border: 0; }
+.report-form .report-category { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 10px; cursor: pointer; }
+.report-form .report-category input[type="radio"] { width: 16px; height: 16px; padding: 0; margin: 1px 0 0; accent-color: #b9a17c; }
+.report-actions { display: flex; justify-content: flex-end; gap: 10px; }
 @media (max-width: 600px) { .comment-form { align-items: stretch; flex-direction: column; } .comment-form button { align-self: flex-end; } }

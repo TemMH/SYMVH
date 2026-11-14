@@ -47,7 +47,7 @@ final class VideoEngagementRepository
 
     public function comments(int $videoId, int $limit, ?int $before): array
     {
-        $sql = 'SELECT c.id, c.body, c.created_at, u.id AS author_id, u.display_name FROM video_comment c JOIN app_user u ON u.id = c.author_id WHERE c.video_id = :video';
+        $sql = 'SELECT c.id, c.body, c.created_at, u.id AS author_id, u.display_name FROM video_comment c JOIN app_user u ON u.id = c.author_id WHERE c.video_id = :video AND c.moderated_at IS NULL';
         $params = ['video' => $videoId];
         if ($before !== null) { $sql .= ' AND c.id < :before'; $params['before'] = $before; }
         $sql .= ' ORDER BY c.id DESC LIMIT '.(int) $limit;

@@ -6,6 +6,7 @@ import UploadView from './views/UploadView.vue'
 import ProfileView from './views/ProfileView.vue'
 import MyVideosView from './views/MyVideosView.vue'
 import StudioView from './views/StudioView.vue'
+import ModerationView from './views/ModerationView.vue'
 
 export const router = createRouter({
     history: createWebHistory(),
@@ -19,6 +20,7 @@ export const router = createRouter({
         { path: '/upload', name: 'upload', component: UploadView },
         { path: '/studio', name: 'studio', component: StudioView },
         { path: '/studio/videos', name: 'my-videos', component: MyVideosView },
+        { path: '/moderation', name: 'moderation', component: ModerationView },
         { path: '/users/:id', name: 'profile', component: ProfileView },
         { path: '/:pathMatch(.*)*', redirect: '/' },
     ],

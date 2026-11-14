@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { Flag, Heart, Send, Trash2 } from '@lucide/vue'
 import { friendlyError, request } from '../api.js'
 import { session } from '../state.js'
+import { reportCategories } from '../reportCategories.js'
 
 const props = defineProps({ videoId: { type: Number, required: true }, authorId: { type: Number, required: true }, redirect: { type: String, required: true } })
 const likes = ref({ count: 0, liked: false })
@@ -17,6 +18,8 @@ const commentBusy = ref(false)
 const reportDialog = ref(null)
 const reportTarget = ref(null)
 const reportReason = ref('')
+const reportCategory = ref('')
+const reportStep = ref(1)
 const reportError = ref('')
 const reportSuccess = ref('')
 const reportBusy = ref(false)
@@ -102,20 +105,23 @@ async function deleteComment(comment) {
 function openReport(kind, commentId = null) {
     reportTarget.value = { kind, commentId }
     reportReason.value = ''
+    reportCategory.value = ''
+    reportStep.value = 1
     reportError.value = ''
     reportSuccess.value = ''
     reportDialog.value.showModal()
 }
 
 async function submitReport() {
-    if (!session.user || reportBusy.value || !reportTarget.value || !reportReason.value.trim()) return
+    if (!session.user || reportBusy.value || !reportTarget.value || !reportCategory.value || reportStep.value !== 2) return
     const version = generation
     const target = reportTarget.value
     const path = target.kind === 'video' ? `/api/catalog/videos/${props.videoId}/reports` : `/api/catalog/videos/${props.videoId}/comments/${target.commentId}/reports`
     reportBusy.value = true
     reportError.value = ''
     try {
-        await request(path, { method: 'POST', token: session.user.videoCsrfToken, body: { reason: reportReason.value.trim() } })
+        const body = { category: reportCategory.value, reason: reportReason.value.trim() }
+        await request(path, { method: 'POST', token: session.user.videoCsrfToken, body })
         if (version === generation) { reportDialog.value.close(); reportSuccess.value = 'Report sent.' }
     } catch (caught) {
         if (version === generation) reportError.value = caught.status === 409 ? 'You have already reported this item, or it is no longer available.' : friendlyError(caught)
@@ -149,8 +155,22 @@ async function submitReport() {
             <button v-if="nextBefore" class="button button-outline compact" :disabled="commentsLoading" @click="loadComments(false)">{{ commentsLoading ? 'Loading...' : 'Show more' }}</button>
         </section>
         <dialog ref="reportDialog" class="profile-dialog" aria-labelledby="report-heading" @click.self="!reportBusy && reportDialog.close()">
-            <div class="profile-dialog-heading"><h2 id="report-heading">{{ reportTarget?.kind === 'video' ? 'Report video' : 'Report comment' }}</h2><button type="button" class="icon-button" aria-label="Close" :disabled="reportBusy" @click="reportDialog.close()">✕</button></div>
-            <form class="report-form" @submit.prevent="submitReport"><label>Tell us why<textarea v-model="reportReason" maxlength="500" rows="4" required placeholder="Describe the problem"></textarea></label><p v-if="reportError" class="form-error" role="alert">{{ reportError }}</p><button class="button button-light compact" :disabled="reportBusy || !reportReason.trim()">{{ reportBusy ? 'Sending...' : 'Send report' }}</button></form>
+            <div class="profile-dialog-heading"><h2 id="report-heading">{{ reportStep === 1 ? 'Choose a reason for your report' : 'Would you like to add anything?' }}</h2><button type="button" class="icon-button" aria-label="Close" :disabled="reportBusy" @click="reportDialog.close()">✕</button></div>
+            <form class="report-form" @submit.prevent="submitReport">
+                <template v-if="reportStep === 1">
+                    <p>It's okay if you choose the wrong reason. We'll review the content against all community guidelines.</p>
+                    <fieldset class="report-categories" aria-label="Reason for reporting">
+                        <label v-for="category in reportCategories" :key="category.value" class="report-category"><input v-model="reportCategory" type="radio" name="report-category" :value="category.value"><span>{{ category.label }}</span></label>
+                    </fieldset>
+                    <button type="button" class="button button-light compact" :disabled="!reportCategory" @click="reportStep = 2">Next</button>
+                </template>
+                <template v-else>
+                    <p>Add information that will help us understand the issue. Please don't include personal information or questions.</p>
+                    <label>Additional details (optional)<textarea v-model="reportReason" maxlength="500" rows="4" placeholder="Tell us more"></textarea></label>
+                    <p v-if="reportError" class="form-error" role="alert">{{ reportError }}</p>
+                    <div class="report-actions"><button type="button" class="button button-outline compact" :disabled="reportBusy" @click="reportStep = 1">Back</button><button class="button button-light compact" :disabled="reportBusy">{{ reportBusy ? 'Sending...' : 'Submit report' }}</button></div>
+                </template>
+            </form>
         </dialog>
     </div>
 </template>

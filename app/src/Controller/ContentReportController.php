@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Enum\ReportCategory;
 use App\Repository\ContentReportRepository;
 use App\Repository\VideoRepository;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -44,12 +45,18 @@ final class ContentReportController
         if ($reporterId === $authorId) return new JsonResponse(['error' => 'Cannot report your own content'], 422);
         try { $data = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR); }
         catch (\JsonException) { return new JsonResponse(['error' => 'Invalid JSON'], 400); }
-        if (!is_array($data) || !is_string($data['reason'] ?? null) || trim($data['reason']) === '' || mb_strlen(trim($data['reason'])) > 500) return new JsonResponse(['error' => 'Invalid report reason'], 422);
+        if (!is_array($data)) return new JsonResponse(['error' => 'Invalid report'], 422);
+        $reason = $data['reason'] ?? '';
+        $category = $data['category'] ?? 'other';
+        if (!is_string($reason) || mb_strlen(trim($reason)) > 500 || (!array_key_exists('category', $data) && trim($reason) === '')
+            || !is_string($category) || ReportCategory::tryFrom($category) === null) {
+            return new JsonResponse(['error' => 'Invalid report details'], 422);
+        }
         $limit = $limiter->create((string) $reporterId)->consume();
         if (!$limit->isAccepted()) return new JsonResponse(['error' => 'Too many reports'], 429, ['Retry-After' => (string) max(1, $limit->getRetryAfter()->getTimestamp() - time())]);
         $created = $commentId === null
-            ? $this->reports->reportVideo($id, $reporterId, trim($data['reason']))
-            : $this->reports->reportComment($id, $commentId, $reporterId, trim($data['reason']));
+            ? $this->reports->reportVideo($id, $reporterId, $category, trim($reason))
+            : $this->reports->reportComment($id, $commentId, $reporterId, $category, trim($reason));
         return $created ? new JsonResponse(['created' => true], 201) : new JsonResponse(['error' => 'Already reported or unavailable'], 409);
     }
 }
