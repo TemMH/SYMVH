@@ -19,7 +19,7 @@ services:
       context: .
       dockerfile: docker/php/Dockerfile
     user: www-data
-    command: php bin/console messenger:consume async --time-limit=3600 --memory-limit=256M
+    command: php bin/console messenger:consume async --time-limit=3600 --memory-limit=256M --keepalive=20
     restart: unless-stopped
     depends_on:
       database:
