@@ -41,6 +41,8 @@ final class ContentReportTest extends WebTestCase
             $client->request('GET', '/api/me');
             $me = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
             $headers = ['CONTENT_TYPE' => 'application/json', 'HTTP_X_CSRF_TOKEN' => $me['videoCsrfToken']];
+            $client->request('POST', '/api/catalog/videos/'.$secondId.'/reports', server: $headers, content: '{"category":"invalid"}');
+            self::assertResponseStatusCodeSame(422);
             $client->request('POST', $videoUrl, server: ['CONTENT_TYPE' => 'application/json'], content: $reason);
             self::assertResponseStatusCodeSame(403);
             $client->request('POST', $videoUrl, server: $headers, content: '{"reason":" "}');
@@ -49,8 +51,11 @@ final class ContentReportTest extends WebTestCase
             self::assertResponseStatusCodeSame(201);
             $client->request('POST', $videoUrl, server: $headers, content: $reason);
             self::assertResponseStatusCodeSame(409);
-            $client->request('POST', '/api/catalog/videos/'.$secondId.'/reports', server: $headers, content: $reason);
+            $client->request('POST', '/api/catalog/videos/'.$secondId.'/reports', server: $headers, content: '{"category":"child_abuse"}');
             self::assertResponseStatusCodeSame(201);
+            $saved = $db->fetchAssociative('SELECT category, reason FROM video_report WHERE reporter_id = ? AND video_id = ?', [$owners[1], $secondId]);
+            self::assertSame('child_abuse', $saved['category']);
+            self::assertSame('', $saved['reason']);
             $client->request('POST', $commentUrl, server: $headers, content: $reason);
             self::assertResponseStatusCodeSame(201);
             $client->request('POST', $commentUrl, server: $headers, content: $reason);

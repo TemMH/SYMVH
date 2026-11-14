@@ -24,12 +24,12 @@ final class VideoRepository extends ServiceEntityRepository
 
     public function findPublic(int $id): ?Video
     {
-        return $this->findOneBy(['id' => $id, 'isPublic' => true, 'status' => 'ready']);
+        return $this->findOneBy(['id' => $id, 'isPublic' => true, 'status' => 'ready', 'moderatedAt' => null]);
     }
 
     public function countPublicByAuthor(User $author): int
     {
-        return $this->count(['owner' => $author, 'isPublic' => true, 'status' => 'ready']);
+        return $this->count(['owner' => $author, 'isPublic' => true, 'status' => 'ready', 'moderatedAt' => null]);
     }
 
     /** @return list<Video> */
@@ -54,6 +54,7 @@ final class VideoRepository extends ServiceEntityRepository
             ->join('video.owner', 'author')
             ->where('video.isPublic = :public')
             ->andWhere('video.status = :status')
+            ->andWhere('video.moderatedAt IS NULL')
             ->setParameter('public', true)
             ->setParameter('status', 'ready')
             ->orderBy('video.id', 'DESC')

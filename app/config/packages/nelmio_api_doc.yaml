@@ -169,9 +169,10 @@ nelmio_api_doc:
                             application/json:
                                 schema:
                                     type: object
-                                    required: [reason]
+                                    description: 'Supply a category; legacy clients may instead supply a non-empty reason.'
                                     properties:
-                                        reason: { type: string, maxLength: 500 }
+                                        category: { type: string, enum: [spam, harassment, violence, sexual_content, other, violent_scenes, hate, dangerous_acts, self_harm_eating_disorders, misinformation, child_abuse, terrorism, illegal_content] }
+                                        reason: { type: string, maxLength: 500, description: Optional details when category is supplied }
                     responses:
                         201: { description: Report saved }
                         401: { description: Authentication required }
