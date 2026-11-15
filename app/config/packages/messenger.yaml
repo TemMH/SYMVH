@@ -3,13 +3,16 @@ framework:
         failure_transport: failed
         transports:
             async: '%env(MESSENGER_TRANSPORT_DSN)%'
+            notifications: 'doctrine://default?queue_name=notifications&auto_setup=0'
             failed: 'doctrine://default?queue_name=failed&auto_setup=0'
         routing:
             'App\Message\InspectVideo': async
+            'App\Message\SendModerationEmail': notifications
 
 when@test:
     framework:
         messenger:
             transports:
                 async: 'in-memory://'
+                notifications: 'in-memory://'
                 failed: 'in-memory://'

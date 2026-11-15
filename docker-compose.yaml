@@ -27,6 +27,17 @@ services:
     volumes:
       - video_data:/app/var/videos
 
+  notification-worker:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    user: www-data
+    command: php bin/console messenger:consume notifications --time-limit=3600 --memory-limit=128M --keepalive=20
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+
   database:
     image: postgres:${POSTGRES_VERSION:-17}-alpine
     healthcheck:

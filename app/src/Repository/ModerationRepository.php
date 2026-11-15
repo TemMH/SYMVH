@@ -39,28 +39,44 @@ final class ModerationRepository
         return $rows;
     }
 
-    public function review(string $type, int $id, string $decision, int $moderatorId): bool
+    public function review(string $type, int $id, string $decision, int $moderatorId): array|false
     {
         $table = $type === 'video' ? 'video_report' : 'comment_report';
         $targetColumn = $type === 'video' ? 'video_id' : 'comment_id';
         $targetTable = $type === 'video' ? 'video' : 'video_comment';
-        return $this->db->transactional(function () use ($table, $targetColumn, $targetTable, $id, $decision, $moderatorId): bool {
+        return $this->db->transactional(function () use ($type, $table, $targetColumn, $targetTable, $id, $decision, $moderatorId): array|false {
+            $targetId = $this->db->fetchOne("SELECT $targetColumn FROM $table WHERE id = ?", [$id]);
+            $target = $targetId ? $this->lockContent($type, (int) $targetId) : false;
             $report = $this->db->fetchAssociative("SELECT $targetColumn AS target_id, status FROM $table WHERE id = ? FOR UPDATE", [$id]);
             if ($report === false || $report['status'] !== 'pending') return false;
-            if ($decision === 'hide' && $report['target_id'] === null) return false;
+            if ($decision === 'hide' && $target === false) return false;
             if ($decision === 'hide') {
                 $this->db->executeStatement("UPDATE $targetTable SET moderated_at = COALESCE(moderated_at, CURRENT_TIMESTAMP AT TIME ZONE 'UTC') WHERE id = ?", [$report['target_id']]);
                 $this->db->executeStatement("UPDATE $table SET status = 'hidden', reviewed_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC', reviewed_by = ? WHERE $targetColumn = ? AND status = 'pending'", [$moderatorId, $report['target_id']]);
+                if ($target['moderated_at'] === null) return $target;
             } else {
                 $this->db->executeStatement("UPDATE $table SET status = ?, reviewed_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC', reviewed_by = ? WHERE id = ?", [$decision === 'hide' ? 'hidden' : 'dismissed', $moderatorId, $id]);
             }
-            return true;
+            return [];
         });
     }
 
-    public function restore(string $type, int $id): bool
+    public function restore(string $type, int $id): array|false
     {
         $table = $type === 'video' ? 'video' : 'video_comment';
-        return $this->db->executeStatement("UPDATE $table SET moderated_at = NULL WHERE id = ? AND moderated_at IS NOT NULL", [$id]) > 0;
+        $target = $this->lockContent($type, $id);
+        if ($target === false || $target['moderated_at'] === null) return false;
+        $this->db->executeStatement("UPDATE $table SET moderated_at = NULL WHERE id = ?", [$id]);
+        return $target;
+    }
+
+    private function lockContent(string $type, int $id): array|false
+    {
+        $table = $type === 'video' ? 'video' : 'video_comment';
+        $author = $type === 'video' ? 'owner_id' : 'author_id';
+        $content = $type === 'video' ? 'title' : 'body';
+        $target = $this->db->fetchAssociative("SELECT id, $author AS user_id, $content AS content, moderated_at FROM $table WHERE id = ? FOR UPDATE", [$id]);
+        if ($target !== false) $target['type'] = $type;
+        return $target;
     }
 }

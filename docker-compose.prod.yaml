@@ -28,6 +28,11 @@ services:
       target: production
     environment: *production_app_environment
 
+  notification-worker:
+    build:
+      target: production
+    environment: *production_app_environment
+
   database:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in docker/.env.prod}
