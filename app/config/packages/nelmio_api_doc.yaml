@@ -15,6 +15,95 @@ nelmio_api_doc:
                     name: PHPSESSID
                     description: Browser session established through POST /api/login. Browsers manage this cookie automatically.
         paths:
+            /api/me/settings/notifications:
+                get:
+                    tags: [Settings]
+                    summary: Get your notification delivery preferences
+                    security: [{ SessionCookie: [] }]
+                    responses:
+                        200: { description: emailEnabled and inAppEnabled booleans; both default to true }
+                        401: { description: Authentication required }
+                patch:
+                    tags: [Settings]
+                    summary: Choose notification delivery channels
+                    description: Applies to future moderation notifications. Existing on-site history remains available. Email preferences are checked again before delivery. Account verification and password reset emails are unaffected.
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: settingsCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [emailEnabled, inAppEnabled]
+                                    properties:
+                                        emailEnabled: { type: boolean }
+                                        inAppEnabled: { type: boolean }
+                    responses:
+                        200: { description: Saved delivery preferences }
+                        400: { description: Invalid JSON }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        422: { description: Both preferences must be booleans }
+            /api/me/notifications:
+                get:
+                    tags: [Notifications]
+                    summary: List your notifications and unread count
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: before, in: query, schema: { type: integer, minimum: 1 }, description: Cursor from nextBefore }
+                    responses:
+                        200: { description: Up to 20 notifications with nextBefore and unreadCount }
+                        400: { description: Invalid cursor }
+                        401: { description: Authentication required }
+            /api/me/notifications/{id}/read:
+                post:
+                    tags: [Notifications]
+                    summary: Mark your notification as read
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: notificationCsrfToken from GET /api/me, schema: { type: string } }
+                    responses:
+                        200: { description: Marked as read; repeating this request is safe }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        404: { description: Notification not found or belongs to another user }
+            /api/moderation/reports/{type}/{id}:
+                post:
+                    tags: [Moderation]
+                    summary: Review a report as a moderator
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: moderationCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [decision]
+                                    properties:
+                                        decision: { type: string, enum: [hide, dismiss] }
+                                        explanation: { type: string, maxLength: 1000, description: Optional explanation sent to the author when content is hidden }
+                    responses:
+                        200: { description: Report reviewed; hiding content notifies its author on site and queues an email }
+                        401: { description: Authentication required }
+                        403: { description: Moderator access and valid CSRF token required }
+                        409: { description: Report unavailable or already reviewed }
+                        422: { description: Invalid decision or explanation }
+            /api/moderation/content/{type}/{id}/restore:
+                post:
+                    tags: [Moderation]
+                    summary: Restore hidden content and notify its author
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: moderationCsrfToken from GET /api/me, schema: { type: string } }
+                    responses:
+                        200: { description: Content restored; the author receives an on-site notification and a queued email }
+                        401: { description: Authentication required }
+                        403: { description: Moderator access and valid CSRF token required }
+                        404: { description: Hidden content not found or already restored }
             /api/register:
                 post:
                     tags: [Authentication]

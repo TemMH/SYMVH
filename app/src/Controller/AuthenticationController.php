@@ -37,6 +37,8 @@ final class AuthenticationController
             'videoCsrfToken' => $csrf->getToken('video')->getValue(),
             'subscriptionCsrfToken' => $csrf->getToken('subscription')->getValue(),
             'moderationCsrfToken' => $csrf->getToken('moderation')->getValue(),
+            'notificationCsrfToken' => $csrf->getToken('notification')->getValue(),
+            'settingsCsrfToken' => $csrf->getToken('settings')->getValue(),
         ]);
     }
 

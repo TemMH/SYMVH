@@ -57,9 +57,31 @@ final class ModerationAccessTest extends WebTestCase
             self::assertResponseStatusCodeSame(400);
             $client->request('POST', '/api/moderation/reports/video/'.$report, server: ['CONTENT_TYPE' => 'application/json'], content: '{"decision":"hide"}');
             self::assertResponseStatusCodeSame(403);
-            $client->request('POST', '/api/moderation/reports/video/'.$report, server: $headers, content: '{"decision":"hide"}');
+            $client->request('POST', '/api/moderation/reports/video/'.$report, server: $headers, content: json_encode(['decision' => 'hide', 'explanation' => str_repeat('x', 1001)], JSON_THROW_ON_ERROR));
+            self::assertResponseStatusCodeSame(422);
+            $bus = $this->createStub(\Symfony\Component\Messenger\MessageBusInterface::class);
+            $bus->method('dispatch')->willThrowException(new \RuntimeException('Queue unavailable'));
+            $service = new \App\Service\ModerationService(static::getContainer()->get(Connection::class), static::getContainer()->get(\App\Repository\ModerationRepository::class), static::getContainer()->get(\App\Repository\NotificationRepository::class), $bus, static::getContainer()->get(\App\Repository\NotificationPreferenceRepository::class));
+            try {
+                $service->review('video', $report, 'hide', $ids[0], null);
+                self::fail('Queue failure must abort the decision.');
+            } catch (\RuntimeException $exception) {
+                self::assertSame('Queue unavailable', $exception->getMessage());
+            }
+            self::assertNull($db->fetchOne('SELECT moderated_at FROM video WHERE id = ?', [$video]));
+            self::assertSame('pending', $db->fetchOne('SELECT status FROM video_report WHERE id = ?', [$report]));
+            self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM user_notification WHERE user_id = ?', [$ids[1]]));
+            $client->request('POST', '/api/moderation/reports/video/'.$report, server: $headers, content: '{"decision":"hide","explanation":"Violates our community guidelines"}');
             self::assertResponseIsSuccessful();
             self::assertSame(2, (int) $db->fetchOne("SELECT COUNT(*) FROM video_report WHERE video_id = ? AND status = 'hidden'", [$video]));
+            self::assertSame(1, (int) $db->fetchOne('SELECT COUNT(*) FROM user_notification WHERE user_id = ?', [$ids[1]]));
+            self::assertSame('Violates our community guidelines', $db->fetchOne('SELECT explanation FROM user_notification WHERE user_id = ?', [$ids[1]]));
+            $transport = static::getContainer()->get('messenger.transport.notifications');
+            self::assertInstanceOf(\Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport::class, $transport);
+            self::assertCount(1, $transport->getSent());
+            $client->request('POST', '/api/moderation/reports/video/'.$report, server: $headers, content: '{"decision":"hide"}');
+            self::assertResponseStatusCodeSame(409);
+            self::assertSame(1, (int) $db->fetchOne('SELECT COUNT(*) FROM user_notification WHERE user_id = ?', [$ids[1]]));
             $client->request('GET', '/api/moderation/reports?status=hidden');
             $hidden = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
             $matching = array_values(array_filter($hidden['items'], static fn (array $item): bool => $item['type'] === 'video' && (int) $item['id'] === $report));
@@ -68,6 +90,10 @@ final class ModerationAccessTest extends WebTestCase
             self::assertResponseStatusCodeSame(404);
             $client->request('POST', '/api/moderation/content/video/'.$video.'/restore', server: $headers);
             self::assertResponseIsSuccessful();
+            self::assertSame(2, (int) $db->fetchOne('SELECT COUNT(*) FROM user_notification WHERE user_id = ?', [$ids[1]]));
+            $client->request('POST', '/api/moderation/content/video/'.$video.'/restore', server: $headers);
+            self::assertResponseStatusCodeSame(404);
+            self::assertSame(2, (int) $db->fetchOne('SELECT COUNT(*) FROM user_notification WHERE user_id = ?', [$ids[1]]));
             $client->request('GET', '/api/catalog/videos/'.$video);
             self::assertResponseIsSuccessful();
 

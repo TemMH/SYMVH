@@ -28,6 +28,15 @@ services:
       - ./app:/app
       - vendor_data:/app/vendor
 
+  notification-worker:
+    build:
+      target: development
+    working_dir: /app
+    environment: *app_environment
+    volumes:
+      - ./app:/app
+      - vendor_data:/app/vendor
+
   database:
     ports:
       - "127.0.0.1:15432:5432"

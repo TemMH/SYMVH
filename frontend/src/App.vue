@@ -1,14 +1,16 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowUpRight, Bell, Clapperboard, Compass, Film, GalleryVertical, Images, LogIn, LogOut, MessageCircle, Plus, UserRound, UsersRound, X } from '@lucide/vue'
+import { ArrowUpRight, Bell, Clapperboard, Compass, Film, GalleryVertical, Images, LogIn, LogOut, MessageCircle, Plus, Settings, UserRound, UsersRound, X } from '@lucide/vue'
 import { request } from './api.js'
 import { player, refreshSession, session } from './state.js'
 import { advancePlayback } from './playbackProgress.js'
+import NotificationCenter from './components/NotificationCenter.vue'
 
 const route = useRoute()
 const router = useRouter()
 const sessionError = ref(false)
+const notificationCenter = ref(null)
 let playbackProgress = { playedSeconds: 0, lastPosition: null }
 let viewSent = false
 let viewSending = false
@@ -136,6 +138,8 @@ async function logout() {
                         ><Plus :size="17" /><span>Upload video</span></RouterLink
                     >
                     <template v-if="session.user">
+                        <RouterLink class="icon-button" to="/settings" title="Settings" aria-label="Settings"><Settings :size="19" /></RouterLink>
+                        <button class="icon-button notification-trigger" title="Notifications" aria-label="Notifications" @click="notificationCenter?.open()"><Bell :size="19" /><span v-if="notificationCenter?.unreadCount" class="notification-badge">{{ notificationCenter.unreadCount }}</span></button>
                         <RouterLink class="user-label" :to="`/users/${session.user.id}`"
                             ><UserRound :size="15" /> My profile</RouterLink
                         >
@@ -202,9 +206,11 @@ async function logout() {
         <aside v-if="session.user" class="watch-rail-right" aria-label="Account navigation">
             <RouterLink v-if="session.user" class="watch-rail-action" :to="`/users/${session.user.id}`" title="My profile" aria-label="My profile"><UserRound :size="24" /></RouterLink>
             <RouterLink v-else class="watch-rail-action" to="/login" title="Log in" aria-label="Log in"><UserRound :size="24" /></RouterLink>
-            <button class="watch-rail-action" disabled title="Notifications — coming soon" aria-label="Notifications — coming soon"><Bell :size="24" /></button>
+            <RouterLink class="watch-rail-action" to="/settings" title="Settings" aria-label="Settings"><Settings :size="24" /></RouterLink>
+            <button class="watch-rail-action notification-trigger" title="Notifications" aria-label="Notifications" @click="notificationCenter?.open()"><Bell :size="24" /><span v-if="notificationCenter?.unreadCount" class="notification-badge">{{ notificationCenter.unreadCount }}</span></button>
             <button class="watch-rail-action" disabled title="Community — coming soon" aria-label="Community — coming soon"><UsersRound :size="24" /></button>
             <button v-if="session.user" class="watch-rail-action watch-rail-logout" title="Log out" aria-label="Log out" @click="logout"><LogOut :size="24" /></button>
         </aside>
+        <NotificationCenter ref="notificationCenter" />
     </div>
 </template>

@@ -12,6 +12,9 @@ const hasMore = ref(false)
 const loading = ref(false)
 const busy = ref(false)
 const error = ref('')
+const hideDialog = ref(null)
+const hideTarget = ref(null)
+const explanation = ref('')
 let generation = 0
 
 async function load() {
@@ -33,6 +36,15 @@ async function load() {
 watch([status, sort], () => { page.value = 1 })
 watch([status, sort, page, () => session.user?.id], load, { immediate: true })
 
+function confirmHide(report) {
+    hideTarget.value = report
+    explanation.value = ''
+    error.value = ''
+    hideDialog.value.showModal()
+}
+
+watch(() => session.user?.id, () => hideDialog.value?.close())
+
 async function act(report, decision, reportId = report.id) {
     if (busy.value) return
     busy.value = true
@@ -41,7 +53,8 @@ async function act(report, decision, reportId = report.id) {
         const path = decision === 'restore'
             ? `/api/moderation/content/${report.type}/${report.target_id}/restore`
             : `/api/moderation/reports/${report.type}/${reportId}`
-        await request(path, { method: 'POST', token: session.user.moderationCsrfToken, ...(decision === 'restore' ? {} : { body: { decision } }) })
+        await request(path, { method: 'POST', token: session.user.moderationCsrfToken, ...(decision === 'restore' ? {} : { body: { decision, ...(decision === 'hide' ? { explanation: explanation.value.trim() } : {}) } }) })
+        if (decision === 'hide') hideDialog.value.close()
         await load()
     } catch {
         error.value = 'Could not complete the action. Refresh and try again.'
@@ -87,7 +100,7 @@ async function act(report, decision, reportId = report.id) {
                 </details>
                 <RouterLink v-if="report.video_id" :to="`/video/${report.video_id}`">Open video</RouterLink>
                 <div class="moderation-actions">
-                    <button v-if="status === 'pending'" class="button" :disabled="busy || !report.target_id" @click="act(report, 'hide')">Hide content</button>
+                    <button v-if="status === 'pending'" class="button" :disabled="busy || !report.target_id" @click="confirmHide(report)">Hide content</button>
                     <button v-if="status === 'hidden' && report.is_hidden" class="button button-light" :disabled="busy" @click="act(report, 'restore')">Restore content</button>
                 </div>
             </article>
@@ -97,6 +110,15 @@ async function act(report, decision, reportId = report.id) {
                 <button class="button" :disabled="loading || !hasMore" @click="page++">Next</button>
             </div>
         </template>
+        <dialog ref="hideDialog" class="profile-dialog" aria-labelledby="hide-heading" @click.self="!busy && hideDialog.close()">
+            <div class="profile-dialog-heading"><h2 id="hide-heading">Hide content</h2><button class="icon-button" aria-label="Close" :disabled="busy" @click="hideDialog.close()">✕</button></div>
+            <form class="report-form" @submit.prevent="act(hideTarget, 'hide')">
+                <p>The author will be notified on the site and by email.</p>
+                <label>Explanation to the author (optional)<textarea v-model="explanation" rows="4" maxlength="1000" placeholder="Explain which community guideline was violated"></textarea></label>
+                <p v-if="error" role="alert">{{ error }}</p>
+                <button class="button button-light" :disabled="busy">{{ busy ? 'Saving...' : 'Hide and notify author' }}</button>
+            </form>
+        </dialog>
     </main>
 </template>
 

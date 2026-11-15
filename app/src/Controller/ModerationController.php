@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Repository\ModerationRepository;
+use App\Service\ModerationService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
@@ -15,7 +16,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 final class ModerationController
 {
-    public function __construct(private readonly ModerationRepository $reports) {}
+    public function __construct(private readonly ModerationRepository $reports, private readonly ModerationService $moderation) {}
 
     #[Route('/api/moderation/reports', name: 'api_moderation_reports', methods: ['GET'])]
     public function index(Request $request, #[CurrentUser] ?User $user): JsonResponse
@@ -41,7 +42,10 @@ final class ModerationController
         try { $data = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR); }
         catch (\JsonException) { return new JsonResponse(['error' => 'Invalid JSON'], 400); }
         if (!is_array($data) || !in_array($data['decision'] ?? null, ['hide', 'dismiss'], true)) return new JsonResponse(['error' => 'Invalid decision'], 422);
-        if (!$this->reports->review($type, $id, $data['decision'], $user->getId())) return new JsonResponse(['error' => 'Report not found or already reviewed'], 409);
+        $explanation = $data['explanation'] ?? null;
+        if ($explanation !== null && (!is_string($explanation) || mb_strlen($explanation) > 1000)) return new JsonResponse(['error' => 'Invalid explanation'], 422);
+        $explanation = is_string($explanation) && trim($explanation) !== '' ? trim($explanation) : null;
+        if (!$this->moderation->review($type, $id, $data['decision'], $user->getId(), $explanation)) return new JsonResponse(['error' => 'Report not found or already reviewed'], 409);
         return new JsonResponse(['status' => 'reviewed']);
     }
 
@@ -50,7 +54,7 @@ final class ModerationController
     {
         if ($error = $this->accessError($user)) return $error;
         if (!$csrf->isTokenValid(new CsrfToken('moderation', (string) $request->headers->get('X-CSRF-Token')))) return new JsonResponse(['error' => 'Invalid CSRF token'], 403);
-        if (!$this->reports->restore($type, $id)) return new JsonResponse(['error' => 'Hidden content not found'], 404);
+        if (!$this->moderation->restore($type, $id, $user->getId())) return new JsonResponse(['error' => 'Hidden content not found'], 404);
         return new JsonResponse(['status' => 'restored']);
     }
 
