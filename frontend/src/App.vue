@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowUpRight, Bell, Clapperboard, Compass, Film, GalleryVertical, Images, LogIn, LogOut, MessageCircle, Plus, Settings, UserRound, UsersRound, X } from '@lucide/vue'
+import { ArrowUpRight, Bell, Clapperboard, Compass, Film, GalleryVertical, Images, LogIn, LogOut, MessageCircle, Plus, Search, Settings, UserRound, UsersRound, X } from '@lucide/vue'
 import { request } from './api.js'
 import { player, refreshSession, session } from './state.js'
 import { advancePlayback } from './playbackProgress.js'
@@ -105,6 +105,7 @@ async function logout() {
                 >K<span>.</span></RouterLink
             >
             <nav class="rail-nav">
+                <RouterLink to="/search" class="rail-link" :class="{ active: route.name === 'search' }" title="Search" aria-label="Search"><Search :size="21" /><span>Search</span></RouterLink>
                 <RouterLink
                     to="/"
                     class="rail-link"

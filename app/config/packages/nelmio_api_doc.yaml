@@ -15,6 +15,19 @@ nelmio_api_doc:
                     name: PHPSESSID
                     description: Browser session established through POST /api/login. Browsers manage this cookie automatically.
         paths:
+            /api/search:
+                get:
+                    tags: [Search]
+                    summary: Search public videos and creators using Elasticsearch
+                    description: Results support Russian and English text analysis, incomplete final words and small typos. Exact matches are preferred. Results are checked against current PostgreSQL visibility. Index updates are asynchronous. Each page scans up to 20 search hits; hidden or deleted entries may reduce the returned count.
+                    parameters:
+                        - { name: q, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 200 } }
+                        - { name: type, in: query, schema: { type: string, enum: [video, creator], default: video } }
+                        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 1 } }
+                    responses:
+                        200: { description: Ranked items and hasMore flag }
+                        400: { description: Invalid search parameters }
+                        503: { description: Search temporarily unavailable; retry later }
             /api/me/settings/notifications:
                 get:
                     tags: [Settings]
