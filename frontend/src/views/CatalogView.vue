@@ -1,9 +1,17 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowDownRight, ArrowRight, Clapperboard, LoaderCircle } from '@lucide/vue'
 import VideoCard from '../components/VideoCard.vue'
 import { request } from '../api.js'
 import { session } from '../state.js'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
+const searchQuery = ref('')
+let searchTimer
+function search() { clearTimeout(searchTimer); if ([...searchQuery.value.trim()].length >= 3) router.push({ name: 'search', query: { q: searchQuery.value.trim() } }) }
+watch(searchQuery, () => { clearTimeout(searchTimer); if ([...searchQuery.value.trim()].length >= 3) searchTimer = setTimeout(search, 300) })
+onBeforeUnmount(() => clearTimeout(searchTimer))
 
 const categories = [
     { value: '', label: 'All videos' },
@@ -52,6 +60,7 @@ watch(category, () => load())
 
 <template>
     <div class="catalog-page">
+        <form class="catalog-search" @submit.prevent="search"><label class="visually-hidden" for="catalog-search">Search videos and creators</label><input id="catalog-search" v-model="searchQuery" maxlength="200" placeholder="Search videos and creators (3+ characters)" required><button class="button button-light" :disabled="[...searchQuery.trim()].length < 3">Search</button></form>
         <section class="hero">
             <div class="hero-grain" aria-hidden="true"></div>
             <div class="hero-orbit orbit-one" aria-hidden="true"></div>

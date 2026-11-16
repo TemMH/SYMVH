@@ -8,6 +8,7 @@ import MyVideosView from './views/MyVideosView.vue'
 import StudioView from './views/StudioView.vue'
 import ModerationView from './views/ModerationView.vue'
 import SettingsView from './views/SettingsView.vue'
+import SearchView from './views/SearchView.vue'
 
 export const router = createRouter({
     history: createWebHistory(),
@@ -23,6 +24,7 @@ export const router = createRouter({
         { path: '/studio/videos', name: 'my-videos', component: MyVideosView },
         { path: '/moderation', name: 'moderation', component: ModerationView },
         { path: '/settings', name: 'settings', component: SettingsView },
+        { path: '/search', name: 'search', component: SearchView },
         { path: '/users/:id', name: 'profile', component: ProfileView },
         { path: '/:pathMatch(.*)*', redirect: '/' },
     ],

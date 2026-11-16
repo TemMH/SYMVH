@@ -1,4 +1,20 @@
 services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:-local-search-password}
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    mem_limit: 1g
+    volumes:
+      - ./docker/elasticsearch/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml:ro
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -u elastic:$$ELASTIC_PASSWORD http://localhost:9200/_cluster/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
   nginx:
     image: nginx:stable-alpine
     ports:
@@ -15,6 +31,8 @@ services:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=${POSTGRES_VERSION:-17}"
       MAILER_DSN: smtp://mailpit:1025
       APP_BASE_URL: "http://localhost:${FRONTEND_PORT:-5173}"
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      ELASTICSEARCH_PASSWORD: ${ELASTIC_PASSWORD:-local-search-password}
     volumes:
       - ./app:/app
       - vendor_data:/app/vendor
@@ -36,6 +54,17 @@ services:
     volumes:
       - ./app:/app
       - vendor_data:/app/vendor
+
+  search-worker:
+    build:
+      target: development
+    environment: *app_environment
+    volumes:
+      - ./app:/app
+      - vendor_data:/app/vendor
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
 
   database:
     ports:
@@ -66,6 +95,7 @@ services:
       - nginx
 
 volumes:
+  elasticsearch_data:
   vendor_data:
   frontend_node_modules:
   frontend_npm_cache:
