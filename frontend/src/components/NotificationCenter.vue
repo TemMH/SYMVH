@@ -83,8 +83,10 @@ defineExpose({ open, unreadCount })
         <p v-if="loading && !items.length" role="status">Loading notifications...</p>
         <p v-else-if="!items.length && !error">You're all caught up.</p>
         <article v-for="item in items" :key="item.id" class="notification-item" :class="{ unread: !item.read_at }">
-            <h3>Your {{ item.content_type }} was {{ item.action }}</h3>
+            <h3 v-if="item.action === 'published'">New video from a creator you follow</h3>
+            <h3 v-else>Your {{ item.content_type }} was {{ item.action }}</h3>
             <p class="notification-content">{{ item.content_snapshot }}</p>
+            <RouterLink v-if="item.action === 'published'" class="text-action" :to="`/video/${item.content_id}`" @click="dialog.close()">Watch video ↗</RouterLink>
             <p v-if="item.explanation"><strong>Moderator's explanation:</strong> {{ item.explanation }}</p>
             <small>{{ new Date(item.created_at.replace(' ', 'T') + 'Z').toLocaleString() }}</small>
             <button v-if="!item.read_at" class="text-action" :disabled="busy" @click="markRead(item)">Mark as read</button>

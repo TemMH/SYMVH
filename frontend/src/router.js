@@ -9,6 +9,8 @@ import StudioView from './views/StudioView.vue'
 import ModerationView from './views/ModerationView.vue'
 import SettingsView from './views/SettingsView.vue'
 import SearchView from './views/SearchView.vue'
+import SubscriptionFeedView from './views/SubscriptionFeedView.vue'
+import FriendsView from './views/FriendsView.vue'
 
 export const router = createRouter({
     history: createWebHistory(),
@@ -25,6 +27,8 @@ export const router = createRouter({
         { path: '/moderation', name: 'moderation', component: ModerationView },
         { path: '/settings', name: 'settings', component: SettingsView },
         { path: '/search', name: 'search', component: SearchView },
+        { path: '/subscriptions', name: 'subscriptions', component: SubscriptionFeedView },
+        { path: '/friends', name: 'friends', component: FriendsView },
         { path: '/users/:id', name: 'profile', component: ProfileView },
         { path: '/:pathMatch(.*)*', redirect: '/' },
     ],

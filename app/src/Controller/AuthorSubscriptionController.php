@@ -45,17 +45,16 @@ final class AuthorSubscriptionController
             if (!$this->service->subscribe($user, $author)) {
                 return new JsonResponse(['error' => 'Cannot subscribe to yourself'], 422);
             }
-            return new JsonResponse(['subscribed' => true]);
         }
         if ($request->isMethod('DELETE')) {
             $this->subscriptions->unsubscribe($subscriberId, $authorId);
-            return new JsonResponse(['subscribed' => false]);
         }
-        return new JsonResponse(['subscribed' => $this->subscriptions->isSubscribed($subscriberId, $authorId)]);
+        return new JsonResponse($this->subscriptions->relationship($subscriberId, $authorId), headers: ['Cache-Control' => 'private, no-store']);
     }
 
     #[Route('/api/me/subscriptions', name: 'api_my_subscriptions', methods: ['GET'])]
-    public function index(Request $request, #[CurrentUser] ?User $user): JsonResponse
+    #[Route('/api/me/friends', name: 'api_my_friends', defaults: ['friendsOnly' => true], methods: ['GET'])]
+    public function index(Request $request, #[CurrentUser] ?User $user, bool $friendsOnly = false): JsonResponse
     {
         if ($user === null) {
             return new JsonResponse(['error' => 'Authentication required'], 401);
@@ -68,7 +67,7 @@ final class AuthorSubscriptionController
             return new JsonResponse(['error' => 'Invalid pagination'], 400);
         }
         $limit = (int) $limitValue;
-        $authors = $this->subscriptions->findAuthors($user, $limit + 1, $beforeValue === null ? null : (int) $beforeValue);
+        $authors = $this->subscriptions->findAuthors($user, $limit + 1, $beforeValue === null ? null : (int) $beforeValue, $friendsOnly);
         $hasMore = count($authors) > $limit;
         if ($hasMore) {
             array_pop($authors);
@@ -79,6 +78,6 @@ final class AuthorSubscriptionController
             'displayName' => $author->getDisplayName(),
             'avatarUrl' => $author->getAvatarFilename() === null ? null : '/api/users/'.$author->getId().'/avatar',
         ], $authors);
-        return new JsonResponse(['items' => $items, 'nextBefore' => $nextBefore]);
+        return new JsonResponse(['items' => $items, 'nextBefore' => $nextBefore], headers: ['Cache-Control' => 'private, no-store']);
     }
 }

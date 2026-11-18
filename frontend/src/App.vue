@@ -105,6 +105,7 @@ async function logout() {
                 >K<span>.</span></RouterLink
             >
             <nav class="rail-nav">
+                <RouterLink to="/subscriptions" class="rail-link" :class="{ active: route.name === 'subscriptions' }" title="Subscriptions" aria-label="Subscriptions"><UsersRound :size="21" /><span>Following</span></RouterLink>
                 <RouterLink to="/search" class="rail-link" :class="{ active: route.name === 'search' }" title="Search" aria-label="Search"><Search :size="21" /><span>Search</span></RouterLink>
                 <RouterLink
                     to="/"
@@ -209,7 +210,7 @@ async function logout() {
             <RouterLink v-else class="watch-rail-action" to="/login" title="Log in" aria-label="Log in"><UserRound :size="24" /></RouterLink>
             <RouterLink class="watch-rail-action" to="/settings" title="Settings" aria-label="Settings"><Settings :size="24" /></RouterLink>
             <button class="watch-rail-action notification-trigger" title="Notifications" aria-label="Notifications" @click="notificationCenter?.open()"><Bell :size="24" /><span v-if="notificationCenter?.unreadCount" class="notification-badge">{{ notificationCenter.unreadCount }}</span></button>
-            <button class="watch-rail-action" disabled title="Community — coming soon" aria-label="Community — coming soon"><UsersRound :size="24" /></button>
+            <RouterLink class="watch-rail-action" to="/friends" title="Friends" aria-label="Friends"><UsersRound :size="24" /></RouterLink>
             <button v-if="session.user" class="watch-rail-action watch-rail-logout" title="Log out" aria-label="Log out" @click="logout"><LogOut :size="24" /></button>
         </aside>
         <NotificationCenter ref="notificationCenter" />

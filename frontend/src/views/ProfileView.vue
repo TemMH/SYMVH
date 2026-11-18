@@ -5,6 +5,7 @@ import { Camera, UserRound } from '@lucide/vue'
 import { friendlyError, request } from '../api.js'
 import { session } from '../state.js'
 import AuthorVideos from '../components/AuthorVideos.vue'
+import SubscribeButton from '../components/SubscribeButton.vue'
 
 const route = useRoute()
 const profile = ref(null)
@@ -133,6 +134,7 @@ async function changeImage(event, kind) {
                     <h1>{{ profile.displayName || 'Creator' }}<span class="heading-dot">.</span></h1>
                     <p class="profile-count">{{ profile.subscriberCount }} {{ profile.subscriberCount === 1 ? 'subscriber' : 'subscribers' }} · {{ profile.videoCount }} {{ profile.videoCount === 1 ? 'video' : 'videos' }}</p>
                     <div class="profile-bio-row"><p class="profile-bio-preview">{{ profile.bio || 'No bio yet.' }}</p><button v-if="profile.bio" type="button" class="profile-more" @click="bioDialog.showModal()">More</button></div>
+                    <SubscribeButton :author-id="profile.id" :redirect="route.fullPath" @change="profile.subscriberCount = Math.max(0, profile.subscriberCount + $event)" />
                 </div>
                 <button v-if="isOwner && !editing" class="button button-outline compact profile-edit" @click="editProfile">Edit profile</button>
             </div>
