@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\User;
-use App\Entity\Video;
 use App\Enum\VideoCategory;
 use App\Repository\VideoRepository;
+use App\Service\PublicVideoPresenter;
 use App\Service\VideoPublicationService;
 use App\Service\VideoStorage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -25,6 +25,7 @@ final class VideoCatalogController
         private readonly VideoRepository $videos,
         private readonly VideoPublicationService $publication,
         private readonly VideoStorage $storage,
+        private readonly PublicVideoPresenter $presenter,
     ) {}
 
     #[Route('/api/catalog/videos', name: 'api_video_catalog', methods: ['GET'])]
@@ -48,7 +49,7 @@ final class VideoCatalogController
             array_pop($videos);
         }
         $nextBefore = $hasMore ? $videos[array_key_last($videos)]->getId() : null;
-        return new JsonResponse(['items' => array_map($this->data(...), $videos), 'nextBefore' => $nextBefore]);
+        return new JsonResponse(['items' => array_map($this->presenter->data(...), $videos), 'nextBefore' => $nextBefore]);
     }
 
     #[Route('/api/catalog/categories', name: 'api_video_categories', methods: ['GET'])]
@@ -61,7 +62,7 @@ final class VideoCatalogController
     public function show(int $id): JsonResponse
     {
         $video = $this->videos->findPublic($id);
-        return $video === null ? new JsonResponse(['error' => 'Video not found'], 404) : new JsonResponse($this->data($video));
+        return $video === null ? new JsonResponse(['error' => 'Video not found'], 404) : new JsonResponse($this->presenter->data($video));
     }
 
     #[Route('/api/catalog/videos/{id}/play', name: 'api_public_video_play', requirements: ['id' => '\d+'], methods: ['GET'])]
@@ -105,21 +106,5 @@ final class VideoCatalogController
             return new JsonResponse(['error' => 'Video is not ready'], 409);
         }
         return new JsonResponse(['id' => $video->getId(), 'isPublic' => $video->isPublic()]);
-    }
-
-    private function data(Video $video): array
-    {
-        $author = $video->getOwner();
-        return [
-            'id' => $video->getId(),
-            'title' => $video->getTitle(),
-            'description' => $video->getDescription(),
-            'category' => $video->getCategory(),
-            'durationSeconds' => $video->getDurationSeconds(),
-            'viewCount' => $video->getViewCount(),
-            'author' => ['id' => $author->getId(), 'displayName' => $author->getDisplayName()],
-            'playUrl' => '/api/catalog/videos/'.$video->getId().'/play',
-            'thumbnailUrl' => $this->storage->thumbnailPath($video->getStoredFilename()) === null ? null : '/api/catalog/videos/'.$video->getId().'/thumbnail',
-        ];
     }
 }

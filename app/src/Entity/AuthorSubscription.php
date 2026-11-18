@@ -10,6 +10,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'author_subscription')]
 final class AuthorSubscription
 {
+    #[ORM\Column(type: 'datetime_immutable', precision: 6, options: ['default' => 'CURRENT_TIMESTAMP'])]
+    private \DateTimeImmutable $createdAt;
+
     public function __construct(
         #[ORM\Id]
         #[ORM\ManyToOne(targetEntity: User::class)]
@@ -19,7 +22,7 @@ final class AuthorSubscription
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'author_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
         private User $author,
-    ) {}
+    ) { $this->createdAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC')); }
 
     public function getAuthor(): User
     {

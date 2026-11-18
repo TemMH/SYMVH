@@ -15,6 +15,44 @@ nelmio_api_doc:
                     name: PHPSESSID
                     description: Browser session established through POST /api/login. Browsers manage this cookie automatically.
         paths:
+            /api/users/{id}/subscription:
+                get:
+                    tags: [Subscriptions]
+                    summary: Your relationship with a creator
+                    description: GET, PUT and DELETE return subscribed, followsYou and friends booleans. Friends is true only when both subscriptions exist. PUT and DELETE remain idempotent; mutations require subscriptionCsrfToken.
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+                    responses:
+                        200: { description: 'subscribed, followsYou and friends' }
+                        401: { description: Authentication required }
+                        404: { description: User not found }
+            /api/me/friends:
+                get:
+                    tags: [Subscriptions]
+                    summary: List your friends without duplicates
+                    description: Friends are mutual subscriptions, computed from the two directed subscriptions. Unfollowing in either direction ends the friendship. No separate friendship records are stored.
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+                        - { name: before, in: query, schema: { type: integer, minimum: 1, maximum: 2147483647 } }
+                    responses:
+                        200: { description: Public friend profiles and nullable nextBefore cursor }
+                        400: { description: Invalid pagination }
+                        401: { description: Authentication required }
+            /api/me/feed:
+                get:
+                    tags: [Subscriptions]
+                    summary: Videos published by creators you follow
+                    description: Only current public, ready and unmoderated videos. Newest first publication first. The cursor refers to publication order, not upload order. Unsubscribing removes the author's videos from this feed.
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 12 } }
+                        - { name: before, in: query, description: nextBefore from the previous response, schema: { type: integer, minimum: 1, maximum: 2147483647 } }
+                    responses:
+                        200: { description: Video items and nullable nextBefore cursor }
+                        400: { description: Invalid pagination }
+                        401: { description: Authentication required }
             /api/search:
                 get:
                     tags: [Search]
@@ -39,7 +77,7 @@ nelmio_api_doc:
                 patch:
                     tags: [Settings]
                     summary: Choose notification delivery channels
-                    description: Applies to future moderation notifications. Existing on-site history remains available. Email preferences are checked again before delivery. Account verification and password reset emails are unaffected.
+                    description: Applies to future moderation and new-video notifications. Existing on-site history remains available. Email preferences are checked again before delivery. Account verification and password reset emails are unaffected.
                     security: [{ SessionCookie: [] }]
                     parameters:
                         - { name: X-CSRF-Token, in: header, required: true, description: settingsCsrfToken from GET /api/me, schema: { type: string } }

@@ -27,6 +27,20 @@ final class VideoRepository extends ServiceEntityRepository
         return $this->findOneBy(['id' => $id, 'isPublic' => true, 'status' => 'ready', 'moderatedAt' => null]);
     }
 
+    /** @param list<int> $ids
+     *  @return array<int, Video>
+     */
+    public function findPublicByIds(array $ids): array
+    {
+        if ($ids === []) return [];
+        $videos = $this->createQueryBuilder('video')->addSelect('author')->join('video.owner', 'author')
+            ->where('video.id IN (:ids)')->andWhere('video.isPublic = true')->andWhere("video.status = 'ready'")
+            ->andWhere('video.moderatedAt IS NULL')->setParameter('ids', $ids)->getQuery()->getResult();
+        $result = [];
+        foreach ($videos as $video) $result[$video->getId()] = $video;
+        return $result;
+    }
+
     public function countPublicByAuthor(User $author): int
     {
         return $this->count(['owner' => $author, 'isPublic' => true, 'status' => 'ready', 'moderatedAt' => null]);

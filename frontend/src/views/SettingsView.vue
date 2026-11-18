@@ -68,7 +68,7 @@ onBeforeUnmount(() => { generation++; controller?.abort() })
             <p v-if="error" class="form-error" role="alert">{{ error }} <button v-if="!loaded" class="text-action" @click="load">Try again</button></p>
             <form v-if="loaded" class="settings-card" @submit.prevent="save">
                 <h2>Notifications</h2>
-                <p>Choose where you receive moderation updates about your videos and comments.</p>
+                <p>Choose where you receive new videos from creators you follow and moderation updates about your videos and comments.</p>
                 <fieldset :disabled="saving">
                     <legend class="visually-hidden">Notification channels</legend>
                     <label class="settings-checkbox"><input v-model="emailEnabled" type="checkbox"><span>Email</span></label>

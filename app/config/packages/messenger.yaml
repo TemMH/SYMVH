@@ -8,6 +8,8 @@ framework:
         routing:
             'App\Message\InspectVideo': async
             'App\Message\SendModerationEmail': notifications
+            'App\Message\NotifyVideoSubscribers': notifications
+            'App\Message\SendPublicationEmail': notifications
 
 when@test:
     framework:
