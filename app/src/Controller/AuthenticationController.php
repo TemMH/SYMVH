@@ -31,10 +31,14 @@ final class AuthenticationController
         return new JsonResponse([
             'id' => $user->getId(),
             'email' => $user->getEmail(),
+            'roles' => $user->getRoles(),
             'csrfToken' => $csrf->getToken('logout')->getValue(),
             'profileCsrfToken' => $csrf->getToken('profile')->getValue(),
             'videoCsrfToken' => $csrf->getToken('video')->getValue(),
             'subscriptionCsrfToken' => $csrf->getToken('subscription')->getValue(),
+            'moderationCsrfToken' => $csrf->getToken('moderation')->getValue(),
+            'notificationCsrfToken' => $csrf->getToken('notification')->getValue(),
+            'settingsCsrfToken' => $csrf->getToken('settings')->getValue(),
         ]);
     }
 

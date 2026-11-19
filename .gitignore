@@ -18,6 +18,8 @@
 /vendor/
 ###< symfony/framework-bundle ###
 .idea/
+/frontend/node_modules/
+/frontend/dist/
 /docker/.env.prod*
 !/docker/.env.prod.example
 

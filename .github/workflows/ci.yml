@@ -7,10 +7,46 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    env:
+      ELASTICSEARCH_URL: http://localhost:9200
+      ELASTICSEARCH_PASSWORD: local-search-password
+      RABBITMQ_DSN: amqp://kpac:local-rabbit-password@localhost:5672/kpac_test
+      RABBITMQ_TEST_DSN: amqp://kpac:local-rabbit-password@localhost:5672/kpac_test
     defaults:
       run:
         working-directory: app
     services:
+      rabbitmq:
+        image: rabbitmq:4.4.1-management
+        env:
+          RABBITMQ_DEFAULT_USER: kpac
+          RABBITMQ_DEFAULT_PASS: local-rabbit-password
+          RABBITMQ_DEFAULT_VHOST: kpac_test
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: 'true'
+          xpack.security.enrollment.enabled: 'false'
+          xpack.security.http.ssl.enabled: 'false'
+          xpack.security.transport.ssl.enabled: 'false'
+          ELASTIC_PASSWORD: local-search-password
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+        options: >-
+          --memory=1g
+          --health-cmd "curl -fsS -u elastic:local-search-password http://localhost:9200/_cluster/health"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
       postgres:
         image: postgres:17-alpine
         env:
@@ -29,7 +65,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: ctype, dom, iconv, pdo_pgsql, xml, xmlwriter
+          extensions: amqp, ctype, dom, iconv, pdo_pgsql, xml, xmlwriter
           coverage: none
       - name: Install FFmpeg for video tests
         run: |
@@ -42,3 +78,19 @@ jobs:
       - run: php bin/console doctrine:migrations:migrate --env=test --no-interaction
       - run: php vendor/bin/phpunit
       - run: php vendor/bin/phpstan analyse src tests --level=5 --no-progress
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

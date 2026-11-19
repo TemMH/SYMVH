@@ -12,6 +12,9 @@ use Symfony\Component\Security\Core\User\UserInterface;
 #[ORM\Table(name: 'app_user')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    #[ORM\Column(options: ['default' => false])]
+    private bool $isModerator = false;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -40,6 +43,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     #[ORM\Column(length: 40, nullable: true)]
     private ?string $avatarFilename = null;
+
+    #[ORM\Column(length: 40, nullable: true)]
+    private ?string $coverFilename = null;
 
     public function __construct(
         #[ORM\Column(length: 254, unique: true)]
@@ -70,7 +76,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function getRoles(): array
     {
-        return ['ROLE_USER'];
+        return $this->isModerator ? ['ROLE_USER', 'ROLE_MODERATOR'] : ['ROLE_USER'];
     }
 
     public function eraseCredentials(): void {}
@@ -104,6 +110,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setAvatarFilename(string $filename): void
     {
         $this->avatarFilename = $filename;
+    }
+
+    public function getCoverFilename(): ?string
+    {
+        return $this->coverFilename;
+    }
+
+    public function setCoverFilename(string $filename): void
+    {
+        $this->coverFilename = $filename;
     }
 
     public function __serialize(): array

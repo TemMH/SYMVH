@@ -1,8 +1,10 @@
 FROM php:8.4-fpm AS base
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev ffmpeg \
-    && docker-php-ext-install pdo_pgsql zip \
+    && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev librabbitmq-dev ffmpeg \
+    && docker-php-ext-install pdo_pgsql zip pcntl \
+    && pecl install amqp-2.2.0 \
+    && docker-php-ext-enable amqp \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer

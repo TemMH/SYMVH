@@ -8,3 +8,33 @@ framework:
             policy: sliding_window
             limit: 20
             interval: '1 hour'
+        video_view_ip:
+            policy: sliding_window
+            limit: 300
+            interval: '1 hour'
+        video_view_identity:
+            policy: sliding_window
+            limit: 120
+            interval: '1 hour'
+        video_comment_account:
+            policy: sliding_window
+            limit: 3
+            interval: '1 minute'
+        video_comment_ip:
+            policy: sliding_window
+            limit: 5
+            interval: '1 minute'
+        content_report_account:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+
+when@test:
+    framework:
+        rate_limiter:
+            video_comment_account:
+                limit: 3
+            video_comment_ip:
+                limit: 5
+            content_report_account:
+                limit: 10

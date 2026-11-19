@@ -1,0 +1,324 @@
+nelmio_api_doc:
+    documentation:
+        info:
+            title: K-PAC API
+            version: 1.0.0
+            description: |
+                API for K-PAC. Log in with POST /api/login in this browser, then call GET /api/me to obtain the CSRF tokens for protected actions.
+                The session cookie is managed by the browser. Use the token named in the operation's X-CSRF-Token description.
+                Tagged operations have detailed documentation; other detected routes are placeholders and will be documented incrementally.
+        components:
+            securitySchemes:
+                SessionCookie:
+                    type: apiKey
+                    in: cookie
+                    name: PHPSESSID
+                    description: Browser session established through POST /api/login. Browsers manage this cookie automatically.
+        paths:
+            /api/users/{id}/subscription:
+                get:
+                    tags: [Subscriptions]
+                    summary: Your relationship with a creator
+                    description: GET, PUT and DELETE return subscribed, followsYou and friends booleans. Friends is true only when both subscriptions exist. PUT and DELETE remain idempotent; mutations require subscriptionCsrfToken.
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+                    responses:
+                        200: { description: 'subscribed, followsYou and friends' }
+                        401: { description: Authentication required }
+                        404: { description: User not found }
+            /api/me/friends:
+                get:
+                    tags: [Subscriptions]
+                    summary: List your friends without duplicates
+                    description: Friends are mutual subscriptions, computed from the two directed subscriptions. Unfollowing in either direction ends the friendship. No separate friendship records are stored.
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+                        - { name: before, in: query, schema: { type: integer, minimum: 1, maximum: 2147483647 } }
+                    responses:
+                        200: { description: Public friend profiles and nullable nextBefore cursor }
+                        400: { description: Invalid pagination }
+                        401: { description: Authentication required }
+            /api/me/feed:
+                get:
+                    tags: [Subscriptions]
+                    summary: Videos published by creators you follow
+                    description: Only current public, ready and unmoderated videos. Newest first publication first. The cursor refers to publication order, not upload order. Unsubscribing removes the author's videos from this feed.
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 12 } }
+                        - { name: before, in: query, description: nextBefore from the previous response, schema: { type: integer, minimum: 1, maximum: 2147483647 } }
+                    responses:
+                        200: { description: Video items and nullable nextBefore cursor }
+                        400: { description: Invalid pagination }
+                        401: { description: Authentication required }
+            /api/search:
+                get:
+                    tags: [Search]
+                    summary: Search public videos and creators using Elasticsearch
+                    description: Results support Russian and English text analysis, incomplete final words and small typos. Exact matches are preferred. Results are checked against current PostgreSQL visibility. Index updates are asynchronous. Each page scans up to 20 search hits; hidden or deleted entries may reduce the returned count.
+                    parameters:
+                        - { name: q, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 200 } }
+                        - { name: type, in: query, schema: { type: string, enum: [video, creator], default: video } }
+                        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 1 } }
+                    responses:
+                        200: { description: Ranked items and hasMore flag }
+                        400: { description: Invalid search parameters }
+                        503: { description: Search temporarily unavailable; retry later }
+            /api/me/settings/notifications:
+                get:
+                    tags: [Settings]
+                    summary: Get your notification delivery preferences
+                    security: [{ SessionCookie: [] }]
+                    responses:
+                        200: { description: emailEnabled and inAppEnabled booleans; both default to true }
+                        401: { description: Authentication required }
+                patch:
+                    tags: [Settings]
+                    summary: Choose notification delivery channels
+                    description: Applies to future moderation and new-video notifications. Existing on-site history remains available. Email preferences are checked again before delivery. Account verification and password reset emails are unaffected.
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: settingsCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [emailEnabled, inAppEnabled]
+                                    properties:
+                                        emailEnabled: { type: boolean }
+                                        inAppEnabled: { type: boolean }
+                    responses:
+                        200: { description: Saved delivery preferences }
+                        400: { description: Invalid JSON }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        422: { description: Both preferences must be booleans }
+            /api/me/notifications:
+                get:
+                    tags: [Notifications]
+                    summary: List your notifications and unread count
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: before, in: query, schema: { type: integer, minimum: 1 }, description: Cursor from nextBefore }
+                    responses:
+                        200: { description: Up to 20 notifications with nextBefore and unreadCount }
+                        400: { description: Invalid cursor }
+                        401: { description: Authentication required }
+            /api/me/notifications/{id}/read:
+                post:
+                    tags: [Notifications]
+                    summary: Mark your notification as read
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: notificationCsrfToken from GET /api/me, schema: { type: string } }
+                    responses:
+                        200: { description: Marked as read; repeating this request is safe }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        404: { description: Notification not found or belongs to another user }
+            /api/moderation/reports/{type}/{id}:
+                post:
+                    tags: [Moderation]
+                    summary: Review a report as a moderator
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: moderationCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [decision]
+                                    properties:
+                                        decision: { type: string, enum: [hide, dismiss] }
+                                        explanation: { type: string, maxLength: 1000, description: Optional explanation sent to the author when content is hidden }
+                    responses:
+                        200: { description: Report reviewed; hiding content notifies its author on site and queues an email }
+                        401: { description: Authentication required }
+                        403: { description: Moderator access and valid CSRF token required }
+                        409: { description: Report unavailable or already reviewed }
+                        422: { description: Invalid decision or explanation }
+            /api/moderation/content/{type}/{id}/restore:
+                post:
+                    tags: [Moderation]
+                    summary: Restore hidden content and notify its author
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: moderationCsrfToken from GET /api/me, schema: { type: string } }
+                    responses:
+                        200: { description: Content restored; the author receives an on-site notification and a queued email }
+                        401: { description: Authentication required }
+                        403: { description: Moderator access and valid CSRF token required }
+                        404: { description: Hidden content not found or already restored }
+            /api/register:
+                post:
+                    tags: [Authentication]
+                    summary: Create an account
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [email, password]
+                                    properties:
+                                        email: { type: string, format: email }
+                                        password: { type: string, format: password, description: '12–72 bytes' }
+                    responses:
+                        201: { description: Account created; a verification email is sent }
+                        409: { description: Email is already registered }
+                        422: { description: Invalid email or password }
+            /api/login:
+                post:
+                    tags: [Authentication]
+                    summary: Log in with a verified account
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [email, password]
+                                    properties:
+                                        email: { type: string, format: email }
+                                        password: { type: string, format: password }
+                    responses:
+                        200: { description: Login succeeded and the browser receives a session cookie }
+                        401: { description: Login failed }
+                        429: { description: Too many login attempts }
+            /api/me:
+                get:
+                    tags: [Authentication]
+                    summary: Get the current user and CSRF tokens
+                    security: [{ SessionCookie: [] }]
+                    responses:
+                        200: { description: 'Current user and tokens for logout, profile, video and subscription actions' }
+                        401: { description: Authentication required }
+            /api/logout:
+                post:
+                    tags: [Authentication]
+                    summary: Log out
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: csrfToken from GET /api/me, schema: { type: string } }
+                    responses:
+                        200: { description: Session closed }
+                        403: { description: Invalid CSRF token }
+            /api/users/{id}/profile:
+                get:
+                    tags: [Profiles]
+                    summary: Get a public profile
+                    responses:
+                        200: { description: 'Public profile, including subscriber and public video counts' }
+                        404: { description: Profile not found }
+            /api/me/profile:
+                patch:
+                    tags: [Profiles]
+                    summary: Update your profile
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: profileCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [displayName]
+                                    properties:
+                                        displayName: { type: string, maxLength: 80 }
+                                        bio: { type: string, maxLength: 2000 }
+                    responses:
+                        200: { description: Updated profile }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        422: { description: Invalid profile }
+            /api/catalog/videos:
+                get:
+                    tags: [Videos]
+                    summary: Browse public videos
+                    responses:
+                        200: { description: Public video catalog }
+            /api/videos:
+                post:
+                    tags: [Videos]
+                    summary: Upload a video for processing
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: videoCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            multipart/form-data:
+                                schema:
+                                    type: object
+                                    required: [title, video]
+                                    properties:
+                                        title: { type: string, maxLength: 120 }
+                                        video: { type: string, format: binary, description: 'MP4, WebM or Matroska; up to 500 MiB' }
+                                        description: { type: string, maxLength: 5000 }
+                                        category: { type: string }
+                    responses:
+                        202: { description: Video accepted for processing }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        422: { description: Invalid title or video file }
+            /api/catalog/videos/{id}/comments:
+                get:
+                    tags: [Interactions]
+                    summary: List comments on a public video
+                    responses:
+                        200: { description: Comments and pagination cursor }
+                        404: { description: Video not found }
+                post:
+                    tags: [Interactions]
+                    summary: Comment on a public video
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: videoCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    required: [body]
+                                    properties:
+                                        body: { type: string, maxLength: 2000 }
+                    responses:
+                        201: { description: Comment created }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        429: { description: Too many comments }
+            /api/catalog/videos/{id}/reports:
+                post:
+                    tags: [Interactions]
+                    summary: Report a video
+                    description: An authenticated user can report another user's video once.
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: X-CSRF-Token, in: header, required: true, description: videoCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        required: true
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    description: 'Supply a category; legacy clients may instead supply a non-empty reason.'
+                                    properties:
+                                        category: { type: string, enum: [spam, harassment, violence, sexual_content, other, violent_scenes, hate, dangerous_acts, self_harm_eating_disorders, misinformation, child_abuse, terrorism, illegal_content] }
+                                        reason: { type: string, maxLength: 500, description: Optional details when category is supplied }
+                    responses:
+                        201: { description: Report saved }
+                        401: { description: Authentication required }
+                        403: { description: Invalid CSRF token }
+                        409: { description: Already reported or unavailable }
+                        422: { description: Invalid reason or own content }
+    areas:
+        path_patterns:
+            - ^/api(?!/doc(?:\.json)?$)

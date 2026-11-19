@@ -9,6 +9,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 class Video
 {
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $moderatedAt = null;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -22,6 +25,9 @@ class Video
 
     #[ORM\Column(options: ['default' => false])]
     private bool $isPublic = false;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $viewCount = 0;
 
     public function __construct(
         #[ORM\ManyToOne(targetEntity: User::class)]
@@ -46,6 +52,13 @@ class Video
     public function getDescription(): ?string { return $this->description; }
     public function getCategory(): ?string { return $this->category; }
     public function isPublic(): bool { return $this->isPublic; }
+    public function getViewCount(): int { return $this->viewCount; }
+    public function updateDetails(string $title, ?string $description, ?string $category): void
+    {
+        $this->title = $title;
+        $this->description = $description;
+        $this->category = $category;
+    }
     public function publish(): void { $this->isPublic = true; }
     public function withdraw(): void { $this->isPublic = false; }
     public function markProcessing(): void { $this->status = 'processing'; }
