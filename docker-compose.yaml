@@ -19,7 +19,7 @@ services:
       context: .
       dockerfile: docker/php/Dockerfile
     user: www-data
-    command: php bin/console messenger:consume async --time-limit=3600 --memory-limit=256M --keepalive=20
+    command: php bin/console messenger:consume broker_video --time-limit=3600 --memory-limit=256M
     restart: unless-stopped
     depends_on:
       database:
@@ -32,7 +32,7 @@ services:
       context: .
       dockerfile: docker/php/Dockerfile
     user: www-data
-    command: php bin/console messenger:consume notifications --time-limit=3600 --memory-limit=128M --keepalive=20
+    command: php bin/console messenger:consume broker_notifications --time-limit=3600 --memory-limit=128M
     restart: unless-stopped
     depends_on:
       database:
@@ -44,6 +44,17 @@ services:
       dockerfile: docker/php/Dockerfile
     user: www-data
     command: php bin/console app:search:work
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+
+  outbox-worker:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    user: www-data
+    command: php bin/console app:outbox:work --time-limit=3600
     restart: unless-stopped
     depends_on:
       database:

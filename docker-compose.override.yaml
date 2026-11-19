@@ -1,4 +1,22 @@
 services:
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: kpac
+      RABBITMQ_DEFAULT_PASS: local-rabbit-password
+      RABBITMQ_DEFAULT_VHOST: kpac
+    volumes:
+      - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - rabbitmq_data:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
     environment:
@@ -33,6 +51,7 @@ services:
       APP_BASE_URL: "http://localhost:${FRONTEND_PORT:-5173}"
       ELASTICSEARCH_URL: http://elasticsearch:9200
       ELASTICSEARCH_PASSWORD: ${ELASTIC_PASSWORD:-local-search-password}
+      RABBITMQ_DSN: amqp://kpac:local-rabbit-password@rabbitmq:5672/kpac
     volumes:
       - ./app:/app
       - vendor_data:/app/vendor
@@ -66,6 +85,15 @@ services:
       elasticsearch:
         condition: service_healthy
 
+  outbox-worker:
+    build:
+      target: development
+    working_dir: /app
+    environment: *app_environment
+    volumes:
+      - ./app:/app
+      - vendor_data:/app/vendor
+
   database:
     ports:
       - "127.0.0.1:15432:5432"
@@ -95,6 +123,7 @@ services:
       - nginx
 
 volumes:
+  rabbitmq_data:
   elasticsearch_data:
   vendor_data:
   frontend_node_modules:
