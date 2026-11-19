@@ -23,6 +23,7 @@ services:
       MAILER_DSN: ${MAILER_DSN:?Set MAILER_DSN in docker/.env.prod}
       ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:?Set ELASTICSEARCH_URL to an HTTPS Elasticsearch endpoint}
       ELASTICSEARCH_API_KEY: ${ELASTICSEARCH_API_KEY:?Set ELASTICSEARCH_API_KEY}
+      RABBITMQ_DSN: ${RABBITMQ_DSN:?Set RABBITMQ_DSN to an AMQPS RabbitMQ endpoint}
     restart: unless-stopped
 
   video-worker:
@@ -36,6 +37,11 @@ services:
     environment: *production_app_environment
 
   search-worker:
+    build:
+      target: production
+    environment: *production_app_environment
+
+  outbox-worker:
     build:
       target: production
     environment: *production_app_environment

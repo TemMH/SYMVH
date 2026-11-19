@@ -9,11 +9,31 @@ use App\Entity\Video;
 use App\Message\InspectVideo;
 use App\MessageHandler\InspectVideoHandler;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Process\Process;
 
 final class VideoInspectionTest extends KernelTestCase
 {
+    public function testDuplicateDeliveryDoesNotStartASecondTranscode(): void
+    {
+        self::bootKernel();
+        $container = static::getContainer();
+        $db = $container->get(Connection::class);
+        $otherWorker = DriverManager::getConnection($db->getParams());
+        $lock = new \App\Repository\VideoProcessingLock($otherWorker);
+        $id = 2147483000;
+        self::assertTrue($lock->acquire($id));
+        try {
+            $this->expectException(\Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException::class);
+            $container->get(InspectVideoHandler::class)(new InspectVideo($id));
+        } finally {
+            $lock->release($id);
+            $otherWorker->close();
+        }
+    }
+
     public function testValidAndTooLongVideoAreClassified(): void
     {
         self::bootKernel();

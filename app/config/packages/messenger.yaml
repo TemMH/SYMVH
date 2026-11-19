@@ -5,6 +5,30 @@ framework:
             async: '%env(MESSENGER_TRANSPORT_DSN)%'
             notifications: 'doctrine://default?queue_name=notifications&auto_setup=0'
             failed: 'doctrine://default?queue_name=failed&auto_setup=0'
+            broker_video:
+                dsn: '%env(RABBITMQ_DSN)%'
+                options: &broker_options
+                    connect_timeout: 5
+                    read_timeout: 10
+                    write_timeout: 10
+                    confirm_timeout: 5
+                    # librabbitmq cannot send heartbeats while FFmpeg is running.
+                    heartbeat: 0
+                    cacert: /etc/ssl/certs/ca-certificates.crt
+                    exchange: { name: kpac_video, type: fanout }
+                    queues:
+                        kpac_video:
+                            arguments: { x-queue-type: quorum, x-delivery-limit: -1 }
+                retry_strategy: { max_retries: 3, delay: 1000, multiplier: 2, max_delay: 30000 }
+            broker_notifications:
+                dsn: '%env(RABBITMQ_DSN)%'
+                options:
+                    <<: *broker_options
+                    exchange: { name: kpac_notifications, type: fanout }
+                    queues:
+                        kpac_notifications:
+                            arguments: { x-queue-type: quorum, x-delivery-limit: -1 }
+                retry_strategy: { max_retries: 3, delay: 1000, multiplier: 2, max_delay: 30000 }
         routing:
             'App\Message\InspectVideo': async
             'App\Message\SendModerationEmail': notifications

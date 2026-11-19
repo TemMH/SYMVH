@@ -12,6 +12,7 @@
         "doctrine/orm": "^3.6",
         "elasticsearch/elasticsearch": "^9.0",
         "nelmio/api-doc-bundle": "^5.13",
+        "symfony/amqp-messenger": "8.1.*",
         "symfony/asset": "8.1.*",
         "symfony/console": "8.1.*",
         "symfony/doctrine-messenger": "8.1.*",
