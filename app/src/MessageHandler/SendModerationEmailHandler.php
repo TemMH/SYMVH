@@ -25,7 +25,7 @@ final class SendModerationEmailHandler
             $subject = 'Your '.$notification['content_type'].' was '.$notification['action'];
             $text = $subject." by a K-PAC moderator.\n\n".$notification['content_snapshot'];
             if ($notification['explanation'] !== null) $text .= "\n\nModerator's explanation:\n".$notification['explanation'];
-            $this->mailer->send((new Email())->from('no-reply@example.com')->to($notification['email'])->subject($subject)->text($text));
+            $this->mailer->send((new Email())->to($notification['email'])->subject($subject)->text($text));
             $this->db->executeStatement("UPDATE user_notification SET email_sent_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC' WHERE id = ?", [$message->notificationId]);
         });
     }

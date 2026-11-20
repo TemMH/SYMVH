@@ -2,7 +2,19 @@ import { reactive } from 'vue'
 import { request } from './api.js'
 
 export const session = reactive({ user: null, loading: true })
+export const features = reactive({ videoUploadsEnabled: false, loading: true })
 export const player = reactive({ video: null })
+
+export async function refreshFeatures() {
+    try {
+        const config = await request('/api/demo')
+        features.videoUploadsEnabled = config.videoUploadsEnabled === true
+    } catch {
+        features.videoUploadsEnabled = false
+    } finally {
+        features.loading = false
+    }
+}
 
 export async function refreshSession() {
     try {

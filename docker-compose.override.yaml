@@ -67,6 +67,7 @@ services:
       REDIS_CACHE_DSN: redis://:local-cache-password@redis:6379/0
       CATALOG_CACHE_ENABLED: ${CATALOG_CACHE_ENABLED:-1}
       VIDEO_ACCEL_ENABLED: ${VIDEO_ACCEL_ENABLED:-1}
+      DEMO_MODE: ${DEMO_MODE:-0}
     volumes:
       - ./app:/app
       - vendor_data:/app/vendor

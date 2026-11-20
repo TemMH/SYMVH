@@ -2,7 +2,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { ArrowRight, Film, RefreshCw } from '@lucide/vue'
 import { friendlyError, request } from '../api.js'
-import { session } from '../state.js'
+import { features, session } from '../state.js'
 
 const videos = ref([])
 const nextBefore = ref(null)
@@ -104,7 +104,7 @@ async function perform(video, action) {
     <div class="my-videos-page">
         <div class="my-videos-heading">
             <div><span class="eyebrow muted">CREATOR STUDIO</span><h1>My videos<span class="heading-dot">.</span></h1><p>Manage your uploads and publication status.</p></div>
-            <RouterLink class="button button-light" to="/upload">Upload video <ArrowRight :size="16" /></RouterLink>
+            <RouterLink v-if="features.videoUploadsEnabled" class="button button-light" to="/upload">Upload video <ArrowRight :size="16" /></RouterLink>
         </div>
         <div v-if="session.loading" class="empty-state">Checking your session...</div>
         <div v-else-if="!session.user" class="empty-state">
