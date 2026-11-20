@@ -71,6 +71,8 @@ services:
       - ./app:/app
       - vendor_data:/app/vendor
       - ./docker/php/fpm-status.conf:/usr/local/etc/php-fpm.d/zzz-fpm-status.conf:ro
+      - ./docker/php/request-timing.conf:/usr/local/etc/php-fpm.d/zzz-request-timing.conf:ro
+      - ./docker/php/request-timing.php:/opt/kpac/request-timing.php:ro
 
   video-worker:
     build:

@@ -19,14 +19,21 @@ if (!Number.isInteger(seconds) || seconds < 1 || seconds > 120) {
 }
 const url = new URL(video ? `/api/catalog/videos/${input}/play` : '/api/catalog/videos', origin)
 const chunkSize = 256 * 1024
+const runId = process.env.PERF_RUN_ID
+if (runId && !/^[a-zA-Z0-9-]{1,48}$/.test(runId)) {
+    console.error('PERF_RUN_ID must contain 1–48 letters, digits or hyphens')
+    process.exit(1)
+}
 let fileSize = 0
 
-async function read(range) {
+async function read(range, recordTiming = false) {
     const start = performance.now()
+    const headers = video ? { Range: range } : {}
+    if (runId && recordTiming) headers['X-Kpac-Perf'] = runId
     const response = await fetch(url, {
         signal: AbortSignal.timeout(5000),
         redirect: 'error',
-        headers: video ? { Range: range } : {},
+        headers,
     })
     if (response.status !== (video ? 206 : 200)) {
         await response.body?.cancel()
@@ -69,7 +76,7 @@ await Promise.all(Array.from({ length: concurrency }, async () => {
     do {
         try {
             const range = video ? `bytes=${offset}-${Math.min(offset + chunkSize, fileSize) - 1}` : undefined
-            const result = await read(range)
+            const result = await read(range, true)
             latencies.push(result.ms)
             bytes += result.bytes
             if (video) offset = (offset + result.bytes) % fileSize
