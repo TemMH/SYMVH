@@ -24,6 +24,7 @@ services:
       ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:?Set ELASTICSEARCH_URL to an HTTPS Elasticsearch endpoint}
       ELASTICSEARCH_API_KEY: ${ELASTICSEARCH_API_KEY:?Set ELASTICSEARCH_API_KEY}
       RABBITMQ_DSN: ${RABBITMQ_DSN:?Set RABBITMQ_DSN to an AMQPS RabbitMQ endpoint}
+      REDIS_CACHE_DSN: ${REDIS_CACHE_DSN:?Set REDIS_CACHE_DSN to a TLS Redis cache endpoint}
     restart: unless-stopped
 
   video-worker:
