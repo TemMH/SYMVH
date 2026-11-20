@@ -12,6 +12,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -46,36 +47,51 @@ final class SeedDemoCommand extends Command
             return Command::FAILURE;
         }
 
-        $bytes = $this->em->wrapInTransaction(function (): int {
+        $samples = [];
+        $profiles = [];
+        $bytes = 0;
+        foreach (self::VIDEOS as $slug => [,,,, $gradient, $colors]) {
+            $samples[$slug] = $this->media->video($slug, $gradient, $colors);
+            $bytes += $samples[$slug]['bytes'];
+        }
+        foreach (self::AUTHORS as $slug => [,, $leadVideo]) {
+            $profiles[$slug] = $this->media->profile($slug, $samples[$leadVideo]['filename']);
+            $bytes += $profiles[$slug]['bytes'];
+        }
+
+        if ($input->getOption('media-only')) {
+            $output->writeln(sprintf('Demo files ready: %.2f MiB.', $bytes / (1024 * 1024)));
+
+            return Command::SUCCESS;
+        }
+
+        $this->em->wrapInTransaction(function () use ($samples, $profiles): void {
             $this->em->getConnection()->executeQuery("SELECT pg_advisory_xact_lock(hashtext('kpac.demo.seed'))")->free();
             $authors = [];
             foreach (self::AUTHORS as $slug => [$name, $bio]) {
                 $authors[$slug] = $this->author($slug, $name, $bio);
             }
 
-            $videos = [];
-            $bytes = 0;
-            foreach (self::VIDEOS as $slug => [$author, $title, $description, $category, $gradient, $colors]) {
-                $sample = $this->media->video($slug, $gradient, $colors);
+            foreach (self::VIDEOS as $slug => [$author, $title, $description, $category]) {
+                $sample = $samples[$slug];
                 $this->addVideo($authors[$author], $title, $description, $category, $sample['filename'], $sample['duration']);
-                $videos[$slug] = $sample['filename'];
-                $bytes += $sample['bytes'];
             }
 
-            foreach (self::AUTHORS as $slug => [,, $leadVideo]) {
-                $profile = $this->media->profile($slug, $videos[$leadVideo]);
+            foreach ($profiles as $slug => $profile) {
                 $author = $authors[$slug];
                 $author->setAvatarFilename($author->getAvatarFilename() ?? $profile['avatar']);
                 $author->setCoverFilename($author->getCoverFilename() ?? $profile['cover']);
-                $bytes += $profile['bytes'];
             }
-
-            return $bytes;
         });
 
         $output->writeln(sprintf('Demo media ready: %d creators, %d videos, %.2f MiB.', count(self::AUTHORS), count(self::VIDEOS), $bytes / (1024 * 1024)));
 
         return Command::SUCCESS;
+    }
+
+    protected function configure(): void
+    {
+        $this->addOption('media-only', null, InputOption::VALUE_NONE, 'Generate the demo files without writing to the database');
     }
 
     private function author(string $slug, string $name, string $bio): User

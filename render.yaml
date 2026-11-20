@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: kpac-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./docker/php/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: APP_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: MAILER_DSN
+        sync: false
+      - key: MAILER_FROM
+        sync: false

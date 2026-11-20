@@ -10,6 +10,7 @@ use App\Repository\AuthorSubscriptionRepository;
 use App\Repository\VideoRepository;
 use App\Service\AvatarStorage;
 use App\Service\ProfileService;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -28,6 +29,7 @@ final class ProfileController
         private readonly AvatarStorage $avatars,
         private readonly AuthorSubscriptionRepository $subscriptions,
         private readonly VideoRepository $videos,
+        #[Autowire('%env(bool:DEMO_MODE)%')] private readonly bool $demoMode,
     ) {}
 
     #[Route('/api/users/{id}/profile', name: 'api_public_profile', requirements: ['id' => '\d+'], methods: ['GET'])]
@@ -69,6 +71,9 @@ final class ProfileController
         if ($user === null) {
             return new JsonResponse(['error' => 'Authentication required'], 401);
         }
+        if ($this->demoMode) {
+            return new JsonResponse(['error' => 'Profile image uploads are disabled in the public demo'], 403);
+        }
         if (!$csrf->isTokenValid(new CsrfToken('profile', (string) $request->headers->get('X-CSRF-Token')))) {
             return new JsonResponse(['error' => 'Invalid CSRF token'], 403);
         }
@@ -84,6 +89,9 @@ final class ProfileController
     {
         if ($user === null) {
             return new JsonResponse(['error' => 'Authentication required'], 401);
+        }
+        if ($this->demoMode) {
+            return new JsonResponse(['error' => 'Profile image uploads are disabled in the public demo'], 403);
         }
         if (!$csrf->isTokenValid(new CsrfToken('profile', (string) $request->headers->get('X-CSRF-Token')))) {
             return new JsonResponse(['error' => 'Invalid CSRF token'], 403);

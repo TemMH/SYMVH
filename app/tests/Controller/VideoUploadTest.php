@@ -35,9 +35,15 @@ final class VideoUploadTest extends WebTestCase
             self::assertJsonStringEqualsJsonString('{"error":"Video uploads are disabled in this demo"}', (string) $client->getResponse()->getContent());
             self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM video WHERE owner_id = ?', [$userId]));
 
+            foreach (['avatar', 'cover'] as $image) {
+                $client->request('POST', '/api/me/'.$image, server: ['HTTP_X_CSRF_TOKEN' => $me['profileCsrfToken']]);
+                self::assertResponseStatusCodeSame(403);
+                self::assertJsonStringEqualsJsonString('{"error":"Profile image uploads are disabled in the public demo"}', (string) $client->getResponse()->getContent());
+            }
+
             $client->request('GET', '/api/demo');
             self::assertResponseIsSuccessful();
-            self::assertJsonStringEqualsJsonString('{"videoUploadsEnabled":false}', (string) $client->getResponse()->getContent());
+            self::assertJsonStringEqualsJsonString('{"videoUploadsEnabled":false,"profileImageUploadsEnabled":false}', (string) $client->getResponse()->getContent());
         } finally {
             if ($previous === null) {
                 unset($_ENV['DEMO_MODE']);

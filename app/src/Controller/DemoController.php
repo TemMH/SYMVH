@@ -13,6 +13,9 @@ final class DemoController
     #[Route('/api/demo', name: 'api_demo', methods: ['GET'])]
     public function __invoke(#[Autowire('%env(bool:DEMO_MODE)%')] bool $demoMode): JsonResponse
     {
-        return new JsonResponse(['videoUploadsEnabled' => !$demoMode], headers: ['Cache-Control' => 'no-store']);
+        return new JsonResponse([
+            'videoUploadsEnabled' => !$demoMode,
+            'profileImageUploadsEnabled' => !$demoMode,
+        ], headers: ['Cache-Control' => 'no-store']);
     }
 }

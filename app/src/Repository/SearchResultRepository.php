@@ -3,10 +3,27 @@ declare(strict_types=1);
 namespace App\Repository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 
 final class SearchResultRepository
 {
     public function __construct(private readonly Connection $db) {}
+
+    /** @return list<int> */
+    public function matchingIds(string $query, string $kind, int $page): array
+    {
+        $pattern = '%'.strtr($query, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+        $sql = $kind === 'video'
+            ? "SELECT id FROM video WHERE title ILIKE ? ESCAPE '!' AND is_public = true AND status = 'ready' AND moderated_at IS NULL"
+            : "SELECT id FROM app_user WHERE display_name ILIKE ? ESCAPE '!'";
+
+        return array_map('intval', $this->db->fetchFirstColumn(
+            $sql.' ORDER BY id DESC LIMIT 21 OFFSET ?',
+            [$pattern, ($page - 1) * 20],
+            [ParameterType::STRING, ParameterType::INTEGER],
+        ));
+    }
+
     public function hydrate(string $kind, array $ids): array
     {
         if ($ids === []) return [];
