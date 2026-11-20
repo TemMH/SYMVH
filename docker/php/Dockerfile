@@ -9,6 +9,8 @@ RUN apt-get update \
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
+RUN pecl install redis-6.3.0 && docker-php-ext-enable redis
+
 WORKDIR /app
 RUN mkdir -p /app/var/avatars /app/var/videos && chown -R www-data:www-data /app/var
 

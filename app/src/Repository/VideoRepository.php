@@ -60,32 +60,4 @@ final class VideoRepository extends ServiceEntityRepository
         return $query->getQuery()->getResult();
     }
 
-    /** @return list<Video> */
-    public function findPublicPage(int $limit, ?int $before, ?string $category = null, ?int $authorId = null): array
-    {
-        $query = $this->createQueryBuilder('video')
-            ->addSelect('author')
-            ->join('video.owner', 'author')
-            ->where('video.isPublic = :public')
-            ->andWhere('video.status = :status')
-            ->andWhere('video.moderatedAt IS NULL')
-            ->setParameter('public', true)
-            ->setParameter('status', 'ready')
-            ->orderBy('video.id', 'DESC')
-            ->setMaxResults($limit);
-
-        if ($before !== null) {
-            $query->andWhere('video.id < :before')->setParameter('before', $before);
-        }
-
-        if ($category !== null) {
-            $query->andWhere('video.category = :category')->setParameter('category', $category);
-        }
-
-        if ($authorId !== null) {
-            $query->andWhere('author.id = :authorId')->setParameter('authorId', $authorId);
-        }
-
-        return $query->getQuery()->getResult();
-    }
 }

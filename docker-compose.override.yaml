@@ -1,4 +1,15 @@
 services:
+  redis:
+    image: redis:8.10.3-alpine
+    command: redis-server /usr/local/etc/redis/redis.conf
+    volumes:
+      - ./docker/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    mem_limit: 192m
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=local-cache-password redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
   rabbitmq:
     image: rabbitmq:4.4.1-management
     hostname: rabbitmq
@@ -52,6 +63,7 @@ services:
       ELASTICSEARCH_URL: http://elasticsearch:9200
       ELASTICSEARCH_PASSWORD: ${ELASTIC_PASSWORD:-local-search-password}
       RABBITMQ_DSN: amqp://kpac:local-rabbit-password@rabbitmq:5672/kpac
+      REDIS_CACHE_DSN: redis://:local-cache-password@redis:6379/0
     volumes:
       - ./app:/app
       - vendor_data:/app/vendor
