@@ -17,6 +17,7 @@ services:
     environment: &production_app_environment
       APP_ENV: prod
       APP_DEBUG: '0'
+      VIDEO_ACCEL_ENABLED: ${VIDEO_ACCEL_ENABLED:-1}
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET in docker/.env.prod}
       APP_BASE_URL: ${APP_BASE_URL:?Set APP_BASE_URL in docker/.env.prod}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in docker/.env.prod}

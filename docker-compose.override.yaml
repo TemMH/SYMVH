@@ -65,6 +65,7 @@ services:
       RABBITMQ_DSN: amqp://kpac:local-rabbit-password@rabbitmq:5672/kpac
       REDIS_CACHE_DSN: redis://:local-cache-password@redis:6379/0
       CATALOG_CACHE_ENABLED: ${CATALOG_CACHE_ENABLED:-1}
+      VIDEO_ACCEL_ENABLED: ${VIDEO_ACCEL_ENABLED:-1}
     volumes:
       - ./app:/app
       - vendor_data:/app/vendor

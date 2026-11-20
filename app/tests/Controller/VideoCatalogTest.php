@@ -9,6 +9,67 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class VideoCatalogTest extends WebTestCase
 {
+    public function testAcceleratedPlaybackHandsOffOnlyAvailablePublicFiles(): void
+    {
+        $previous = $_ENV['VIDEO_ACCEL_ENABLED'] ?? null;
+        $_ENV['VIDEO_ACCEL_ENABLED'] = '1';
+        $db = $owner = $video = $path = null;
+        try {
+            $client = static::createClient();
+            $db = static::getContainer()->get(Connection::class);
+            $owner = (int) $db->fetchOne(
+                'INSERT INTO app_user (email, password) VALUES (?, ?) RETURNING id',
+                [bin2hex(random_bytes(12)).'@example.org', 'unused'],
+            );
+            $filename = bin2hex(random_bytes(16)).'.bin';
+            $video = (int) $db->fetchOne(
+                "INSERT INTO video (owner_id, title, stored_filename, status, is_public) VALUES (?, ?, ?, 'ready', true) RETURNING id",
+                [$owner, 'Accelerated playback', $filename],
+            );
+            $directory = static::getContainer()->getParameter('kernel.project_dir').'/var/videos';
+            if (!is_dir($directory)) {
+                mkdir($directory, 0770, true);
+            }
+            $path = $directory.'/'.$filename.'.mp4';
+            $url = '/api/catalog/videos/'.$video.'/play';
+
+            $client->request('GET', $url);
+            self::assertResponseStatusCodeSame(404);
+            self::assertFalse($client->getResponse()->headers->has('X-Accel-Redirect'));
+
+            file_put_contents($path, 'test video');
+            $client->request('GET', $url, server: ['HTTP_RANGE' => 'bytes=0-2']);
+            self::assertResponseStatusCodeSame(200);
+            self::assertResponseHeaderSame('X-Accel-Redirect', '/_internal/video/'.$filename.'.mp4');
+            self::assertSame('', $client->getResponse()->getContent());
+
+            $db->executeStatement('UPDATE video SET moderated_at = CURRENT_TIMESTAMP WHERE id = ?', [$video]);
+            $client->request('GET', $url);
+            self::assertResponseStatusCodeSame(404);
+            self::assertFalse($client->getResponse()->headers->has('X-Accel-Redirect'));
+
+            $db->executeStatement('UPDATE video SET moderated_at = NULL, is_public = false WHERE id = ?', [$video]);
+            $client->request('GET', $url);
+            self::assertResponseStatusCodeSame(404);
+            self::assertFalse($client->getResponse()->headers->has('X-Accel-Redirect'));
+        } finally {
+            if ($previous === null) {
+                unset($_ENV['VIDEO_ACCEL_ENABLED']);
+            } else {
+                $_ENV['VIDEO_ACCEL_ENABLED'] = $previous;
+            }
+            if ($video !== null) {
+                $db->delete('video', ['id' => $video]);
+            }
+            if ($owner !== null) {
+                $db->delete('app_user', ['id' => $owner]);
+            }
+            if ($path !== null && is_file($path)) {
+                unlink($path);
+            }
+        }
+    }
+
     public function testCannotPublishSomeoneElsesVideoOrUnreadyVideo(): void
     {
         $client = static::createClient();

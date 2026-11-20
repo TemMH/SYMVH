@@ -12,7 +12,11 @@ if (!validOrigin || !['catalog', 'video'].includes(scenario) ||
 
 const video = scenario === 'video'
 const concurrency = video ? 50 : 10
-const seconds = 8
+const seconds = Number(process.env.PERF_SECONDS ?? 8)
+if (!Number.isInteger(seconds) || seconds < 1 || seconds > 120) {
+    console.error('PERF_SECONDS must be an integer between 1 and 120')
+    process.exit(1)
+}
 const url = new URL(video ? `/api/catalog/videos/${input}/play` : '/api/catalog/videos', origin)
 const chunkSize = 256 * 1024
 let fileSize = 0

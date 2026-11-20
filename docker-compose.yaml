@@ -2,6 +2,8 @@ services:
   nginx:
     depends_on:
       - php-fpm
+    volumes:
+      - video_data:/app/var/videos:ro
 
   php-fpm:
     build:
