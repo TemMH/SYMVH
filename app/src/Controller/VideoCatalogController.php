@@ -12,6 +12,7 @@ use App\Service\CatalogService;
 use App\Service\VideoPublicationService;
 use App\Service\VideoStorage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +29,8 @@ final class VideoCatalogController
         private readonly VideoStorage $storage,
         private readonly PublicVideoPresenter $presenter,
         private readonly CatalogService $catalog,
+        #[Autowire('%env(bool:VIDEO_ACCEL_ENABLED)%')]
+        private readonly bool $videoAccelEnabled,
     ) {}
 
     #[Route('/api/catalog/videos', name: 'api_video_catalog', methods: ['GET'])]
@@ -68,7 +71,14 @@ final class VideoCatalogController
         if ($path === null) {
             return new JsonResponse(['error' => 'Video not found'], 404);
         }
-        return new BinaryFileResponse($path, 200, ['Content-Type' => 'video/mp4', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'], false);
+        $headers = ['Content-Type' => 'video/mp4', 'Cache-Control' => 'private, no-store'];
+        if ($this->videoAccelEnabled) {
+            return new Response('', 200, $headers + [
+                'X-Accel-Redirect' => '/_internal/video/'.basename($path),
+            ]);
+        }
+
+        return new BinaryFileResponse($path, 200, $headers + ['X-Content-Type-Options' => 'nosniff'], false);
     }
 
     #[Route('/api/catalog/videos/{id}/thumbnail', name: 'api_public_video_thumbnail', requirements: ['id' => '\d+'], methods: ['GET'])]
