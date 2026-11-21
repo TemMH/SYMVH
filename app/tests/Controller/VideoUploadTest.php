@@ -43,7 +43,7 @@ final class VideoUploadTest extends WebTestCase
 
             $client->request('GET', '/api/demo');
             self::assertResponseIsSuccessful();
-            self::assertJsonStringEqualsJsonString('{"videoUploadsEnabled":false,"profileImageUploadsEnabled":false}', (string) $client->getResponse()->getContent());
+            self::assertJsonStringEqualsJsonString('{"videoUploadsEnabled":false,"profileImageUploadsEnabled":false,"passwordResetEnabled":false}', (string) $client->getResponse()->getContent());
         } finally {
             if ($previous === null) {
                 unset($_ENV['DEMO_MODE']);

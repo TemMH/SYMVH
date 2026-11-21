@@ -3,8 +3,8 @@ set -eu
 
 : "${APP_SECRET:?Set APP_SECRET}"
 : "${DATABASE_URL:?Set the direct Neon connection URL}"
-: "${MAILER_DSN:?Set the mail transport DSN}"
-: "${MAILER_FROM:?Set the verified sender address}"
+# Override mail settings retained by an existing Render service.
+export MAILER_DSN=null://null MAILER_FROM=no-reply@example.com
 export APP_BASE_URL="${APP_BASE_URL:-${RENDER_EXTERNAL_URL:?Set the public HTTPS URL}}"
 
 if [ "${RENDER:-}" = true ]; then

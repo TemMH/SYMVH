@@ -16,6 +16,7 @@ final class DemoController
         return new JsonResponse([
             'videoUploadsEnabled' => !$demoMode,
             'profileImageUploadsEnabled' => !$demoMode,
+            'passwordResetEnabled' => !$demoMode,
         ], headers: ['Cache-Control' => 'no-store']);
     }
 }

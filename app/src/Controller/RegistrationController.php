@@ -43,6 +43,10 @@ final class RegistrationController
             return new JsonResponse(['error' => 'Unable to send verification email'], 503);
         }
 
-        return new JsonResponse(['id' => $user->getId(), 'email' => $user->getEmail()], 201);
+        return new JsonResponse([
+            'id' => $user->getId(),
+            'email' => $user->getEmail(),
+            'emailVerificationRequired' => $registration->requiresEmailVerification(),
+        ], 201);
     }
 }
