@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import { ArrowRight, Film, UsersRound, CircleAlert, UploadCloud } from '@lucide/vue'
 import { request } from '../api.js'
-import { session } from '../state.js'
+import { features, session } from '../state.js'
 
 const overview = ref(null)
 const loading = ref(false)
@@ -29,7 +29,7 @@ watch(() => session.user?.id, async (id, _, onCleanup) => {
     <div class="studio-page">
         <div class="studio-heading">
             <div><span class="eyebrow muted">YOUR CREATOR SPACE</span><h1>Creator studio<span class="heading-dot">.</span></h1><p>See your channel at a glance and manage your videos.</p></div>
-            <RouterLink v-if="session.user" class="button button-light" to="/upload"><UploadCloud :size="17" /> Upload video</RouterLink>
+            <RouterLink v-if="session.user && features.videoUploadsEnabled" class="button button-light" to="/upload"><UploadCloud :size="17" /> Upload video</RouterLink>
         </div>
         <div v-if="session.loading" class="empty-state">Checking your session...</div>
         <div v-else-if="!session.user" class="empty-state"><h2>Log in to open your studio</h2><RouterLink class="text-action" :to="{ name: 'login', query: { redirect: '/studio' } }">Log in ↗</RouterLink></div>

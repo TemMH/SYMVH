@@ -13,6 +13,48 @@ use Symfony\Component\Mime\RawMessage;
 
 final class EmailVerificationTest extends WebTestCase
 {
+    public function testDemoRegistrationAllowsLoginWithoutSendingMail(): void
+    {
+        $previousDemoMode = $_ENV['DEMO_MODE'] ?? null;
+        $_ENV['DEMO_MODE'] = '1';
+        try {
+            $client = static::createClient();
+            $client->disableReboot();
+            $mailer = new RecordingMailer();
+            static::getContainer()->set(MailerInterface::class, $mailer);
+            $db = static::getContainer()->get(Connection::class);
+            $email = 'demo-'.bin2hex(random_bytes(8)).'@example.org';
+            $body = json_encode(['email' => $email, 'password' => 'correct horse battery staple'], JSON_THROW_ON_ERROR);
+            $server = ['CONTENT_TYPE' => 'application/json'];
+
+            $client->request('POST', '/api/register', server: $server, content: $body);
+            self::assertResponseStatusCodeSame(201);
+            $data = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertFalse($data['emailVerificationRequired']);
+            self::assertSame([], $mailer->messages);
+            $account = $db->fetchAssociative('SELECT CAST(is_verified AS INT) AS verified, verification_token_hash FROM app_user WHERE email = ?', [$email]);
+            self::assertIsArray($account);
+            self::assertSame(0, (int) $account['verified']);
+            self::assertNull($account['verification_token_hash']);
+
+            $client->request('POST', '/api/login', server: $server, content: $body);
+            self::assertResponseIsSuccessful();
+            foreach (['/api/password-reset/request', '/api/password-reset/confirm', '/api/verification-email/resend'] as $path) {
+                $client->request('POST', $path, server: $server, content: $body);
+                self::assertResponseStatusCodeSame(403);
+            }
+        } finally {
+            if (isset($db, $email)) {
+                $db->delete('app_user', ['email' => $email]);
+            }
+            if ($previousDemoMode === null) {
+                unset($_ENV['DEMO_MODE']);
+            } else {
+                $_ENV['DEMO_MODE'] = $previousDemoMode;
+            }
+        }
+    }
+
     public function testRegistrationSendsSingleUseVerificationLink(): void
     {
         $client = static::createClient();

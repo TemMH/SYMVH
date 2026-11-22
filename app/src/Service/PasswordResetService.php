@@ -39,7 +39,6 @@ final class PasswordResetService
                 $this->users->issuePasswordReset($id, hash('sha256', $token), $expires);
                 $url = rtrim($this->baseUrl, '/').'/reset-password?token='.$token;
                 $this->mailer->send((new Email())
-                    ->from('no-reply@example.com')
                     ->to($address)
                     ->subject('Reset your password')
                     ->text("Reset your password within one hour:\n\n".$url));

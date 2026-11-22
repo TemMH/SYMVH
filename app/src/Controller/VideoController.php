@@ -10,6 +10,7 @@ use App\Enum\VideoCategory;
 use App\Repository\VideoRepository;
 use App\Service\VideoService;
 use App\Service\VideoStorage;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -53,10 +54,13 @@ final class VideoController
     }
 
     #[Route('/api/videos', name: 'api_upload_video', methods: ['POST'])]
-    public function upload(Request $request, #[CurrentUser] ?User $user, CsrfTokenManagerInterface $csrf): JsonResponse
+    public function upload(Request $request, #[CurrentUser] ?User $user, CsrfTokenManagerInterface $csrf, #[Autowire('%env(bool:DEMO_MODE)%')] bool $demoMode): JsonResponse
     {
         if ($user === null) {
             return new JsonResponse(['error' => 'Authentication required'], 401);
+        }
+        if ($demoMode) {
+            return new JsonResponse(['error' => 'Video uploads are disabled in this demo'], 403);
         }
         if (!$csrf->isTokenValid(new CsrfToken('video', (string) $request->headers->get('X-CSRF-Token')))) {
             return new JsonResponse(['error' => 'Invalid CSRF token'], 403);

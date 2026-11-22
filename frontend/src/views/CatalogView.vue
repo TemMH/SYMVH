@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowDownRight, ArrowRight, Clapperboard, LoaderCircle } from '@lucide/vue'
 import VideoCard from '../components/VideoCard.vue'
 import { request } from '../api.js'
-import { session } from '../state.js'
+import { features, session } from '../state.js'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
@@ -116,7 +116,7 @@ watch(category, () => load())
                 <span class="empty-icon"><Clapperboard :size="23" /></span>
                 <h3>Nothing here yet</h3>
                 <p>There are no published videos in this category yet.</p>
-                <RouterLink to="/upload" class="text-action">Upload the first video ↗</RouterLink>
+                <RouterLink v-if="features.videoUploadsEnabled" to="/upload" class="text-action">Upload the first video ↗</RouterLink>
             </div>
             <template v-else>
                 <div class="video-grid">

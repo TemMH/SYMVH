@@ -12,6 +12,50 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 final class VideoUploadTest extends WebTestCase
 {
+    public function testDemoModeDisablesVideoUploadForSignedInUsers(): void
+    {
+        $previous = $_ENV['DEMO_MODE'] ?? null;
+        $_ENV['DEMO_MODE'] = '1';
+        try {
+            $client = static::createClient();
+            $db = static::getContainer()->get(Connection::class);
+            $email = bin2hex(random_bytes(12)).'@example.org';
+            $password = 'correct horse battery staple';
+            $db->insert('app_user', ['email' => $email, 'password' => password_hash($password, PASSWORD_DEFAULT), 'is_verified' => true]);
+            $userId = (int) $db->fetchOne('SELECT id FROM app_user WHERE email = ?', [$email]);
+
+            $client->request('POST', '/api/login', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode(['email' => $email, 'password' => $password], JSON_THROW_ON_ERROR));
+            self::assertResponseIsSuccessful();
+            $client->request('GET', '/api/me');
+            self::assertResponseIsSuccessful();
+            $me = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+            $client->request('POST', '/api/videos', server: ['HTTP_X_CSRF_TOKEN' => $me['videoCsrfToken']]);
+            self::assertResponseStatusCodeSame(403);
+            self::assertJsonStringEqualsJsonString('{"error":"Video uploads are disabled in this demo"}', (string) $client->getResponse()->getContent());
+            self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM video WHERE owner_id = ?', [$userId]));
+
+            foreach (['avatar', 'cover'] as $image) {
+                $client->request('POST', '/api/me/'.$image, server: ['HTTP_X_CSRF_TOKEN' => $me['profileCsrfToken']]);
+                self::assertResponseStatusCodeSame(403);
+                self::assertJsonStringEqualsJsonString('{"error":"Profile image uploads are disabled in the public demo"}', (string) $client->getResponse()->getContent());
+            }
+
+            $client->request('GET', '/api/demo');
+            self::assertResponseIsSuccessful();
+            self::assertJsonStringEqualsJsonString('{"videoUploadsEnabled":false,"profileImageUploadsEnabled":false,"passwordResetEnabled":false}', (string) $client->getResponse()->getContent());
+        } finally {
+            if ($previous === null) {
+                unset($_ENV['DEMO_MODE']);
+            } else {
+                $_ENV['DEMO_MODE'] = $previous;
+            }
+            if (isset($db, $userId)) {
+                $db->delete('app_user', ['id' => $userId]);
+            }
+        }
+    }
+
     public function testUploadRequiresLoginAndCsrfAndQueuesVideo(): void
     {
         $client = static::createClient();
