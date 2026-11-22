@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, CheckCircle2 } from '@lucide/vue'
 import { friendlyError, request } from '../api.js'
-import { refreshSession } from '../state.js'
+import { features, refreshSession } from '../state.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -13,6 +13,7 @@ const busy = ref(false)
 const error = ref('')
 const success = ref('')
 const mode = computed(() => route.name)
+const isPasswordRecovery = computed(() => ['forgot-password', 'reset-password'].includes(mode.value))
 const labels = {
     login: {
         eyebrow: 'WELCOME BACK',
@@ -72,11 +73,13 @@ async function submit() {
                     : '/'
             await router.push(next)
         } else if (mode.value === 'register') {
-            await request('/api/register', {
+            const account = await request('/api/register', {
                 method: 'POST',
                 body: { email: email.value, password: password.value },
             })
-            success.value = 'Account created. Follow the link in your email to verify your address.'
+            success.value = account.emailVerificationRequired === false
+                ? 'Demo account created. You can log in now.'
+                : 'Account created. Follow the link in your email to verify your address.'
         } else if (mode.value === 'forgot-password') {
             await request('/api/password-reset/request', {
                 method: 'POST',
@@ -96,10 +99,13 @@ async function submit() {
             success.value = 'Password changed. You can now log in with your new password.'
         }
     } catch (caught) {
-        error.value =
-            mode.value === 'register' && caught.status === 409
-                ? 'This email address is already registered.'
-                : friendlyError(caught)
+        if (mode.value === 'register' && caught.status === 409) {
+            error.value = 'This email address is already registered.'
+        } else if (mode.value === 'login' && caught.status === 401 && !features.loading && !features.passwordResetEnabled) {
+            error.value = 'Could not log in. Check your email and password.'
+        } else {
+            error.value = friendlyError(caught)
+        }
     } finally {
         busy.value = false
     }
@@ -119,7 +125,10 @@ async function submit() {
             <div class="auth-form-wrap">
                 <span class="eyebrow muted">{{ text.eyebrow }}</span>
                 <h1>{{ text.title }}</h1>
-                <p class="form-intro">
+                <p v-if="isPasswordRecovery && !features.passwordResetEnabled" class="form-intro">
+                    {{ features.loading ? 'Checking availability…' : 'Password reset is unavailable.' }}
+                </p>
+                <p v-else class="form-intro">
                     {{
                         mode === 'login'
                             ? 'Log in to share videos and connect with creators.'
@@ -133,7 +142,7 @@ async function submit() {
                 <div v-if="success" class="success-box" role="status">
                     <CheckCircle2 :size="20" /><span>{{ success }}</span>
                 </div>
-                <form v-else class="form-stack" @submit.prevent="submit">
+                <form v-else-if="!isPasswordRecovery || features.passwordResetEnabled" class="form-stack" @submit.prevent="submit">
                     <label v-if="mode !== 'reset-password'"
                         >Email<input
                             v-model="email"
@@ -151,7 +160,7 @@ async function submit() {
                             required
                         /><small v-if="mode !== 'login'">12 to 72 bytes</small></label
                     >
-                    <RouterLink v-if="mode === 'login'" class="form-subtle" to="/forgot-password"
+                    <RouterLink v-if="mode === 'login' && features.passwordResetEnabled" class="form-subtle" to="/forgot-password"
                         >Forgot your password?</RouterLink
                     >
                     <p v-if="error" class="form-error" role="alert">{{ error }}</p>

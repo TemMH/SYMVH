@@ -8,9 +8,11 @@ use App\Entity\User;
 use App\Enum\VideoCategory;
 use App\Repository\VideoRepository;
 use App\Service\PublicVideoPresenter;
+use App\Service\CatalogService;
 use App\Service\VideoPublicationService;
 use App\Service\VideoStorage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -26,6 +28,9 @@ final class VideoCatalogController
         private readonly VideoPublicationService $publication,
         private readonly VideoStorage $storage,
         private readonly PublicVideoPresenter $presenter,
+        private readonly CatalogService $catalog,
+        #[Autowire('%env(bool:VIDEO_ACCEL_ENABLED)%')]
+        private readonly bool $videoAccelEnabled,
     ) {}
 
     #[Route('/api/catalog/videos', name: 'api_video_catalog', methods: ['GET'])]
@@ -42,14 +47,7 @@ final class VideoCatalogController
             || ($author !== null && (!is_string($author) || !ctype_digit($author) || (int) $author < 1 || (int) $author > 2147483647))) {
             return new JsonResponse(['error' => 'Invalid pagination'], 400);
         }
-        $limit = (int) $limitValue;
-        $videos = $this->videos->findPublicPage($limit + 1, $beforeValue === null ? null : (int) $beforeValue, $category, $author === null ? null : (int) $author);
-        $hasMore = count($videos) > $limit;
-        if ($hasMore) {
-            array_pop($videos);
-        }
-        $nextBefore = $hasMore ? $videos[array_key_last($videos)]->getId() : null;
-        return new JsonResponse(['items' => array_map($this->presenter->data(...), $videos), 'nextBefore' => $nextBefore]);
+        return new JsonResponse($this->catalog->page((int) $limitValue, $beforeValue === null ? null : (int) $beforeValue, $category, $author === null ? null : (int) $author));
     }
 
     #[Route('/api/catalog/categories', name: 'api_video_categories', methods: ['GET'])]
@@ -73,7 +71,14 @@ final class VideoCatalogController
         if ($path === null) {
             return new JsonResponse(['error' => 'Video not found'], 404);
         }
-        return new BinaryFileResponse($path, 200, ['Content-Type' => 'video/mp4', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'], false);
+        $headers = ['Content-Type' => 'video/mp4', 'Cache-Control' => 'private, no-store'];
+        if ($this->videoAccelEnabled) {
+            return new Response('', 200, $headers + [
+                'X-Accel-Redirect' => '/_internal/video/'.basename($path),
+            ]);
+        }
+
+        return new BinaryFileResponse($path, 200, $headers + ['X-Content-Type-Options' => 'nosniff'], false);
     }
 
     #[Route('/api/catalog/videos/{id}/thumbnail', name: 'api_public_video_thumbnail', requirements: ['id' => '\d+'], methods: ['GET'])]

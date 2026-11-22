@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowUpRight, Bell, Clapperboard, Compass, Film, GalleryVertical, Images, LogIn, LogOut, MessageCircle, Plus, Search, Settings, UserRound, UsersRound, X } from '@lucide/vue'
 import { request } from './api.js'
-import { player, refreshSession, session } from './state.js'
+import { features, player, refreshFeatures, refreshSession, session } from './state.js'
 import { advancePlayback } from './playbackProgress.js'
 import NotificationCenter from './components/NotificationCenter.vue'
 
@@ -80,6 +80,7 @@ async function recordPlayback(event) {
 }
 
 onMounted(async () => {
+    void refreshFeatures()
     try {
         await refreshSession()
     } catch {
@@ -121,6 +122,7 @@ async function logout() {
                 <RouterLink to="/studio" class="rail-link" :class="{ active: ['studio', 'my-videos'].includes(route.name) }" title="Creator studio" aria-label="Creator studio"><Film :size="21" /><span>Studio</span></RouterLink>
                 <RouterLink v-if="session.user.roles?.includes('ROLE_MODERATOR')" to="/moderation" class="rail-link" :class="{ active: route.name === 'moderation' }" title="Moderation"><UsersRound :size="21" /><span>Moderation</span></RouterLink>
                 <RouterLink
+                    v-if="features.videoUploadsEnabled"
                     to="/upload"
                     class="rail-link"
                     :class="{ active: route.name === 'upload' }"
@@ -136,7 +138,7 @@ async function logout() {
             <header v-if="session.user" class="topbar">
                 <RouterLink class="wordmark" to="/">K-PAC<span> / VIDEO AND PEOPLE</span></RouterLink>
                 <div class="top-actions">
-                    <RouterLink class="top-upload" to="/upload"
+                    <RouterLink v-if="features.videoUploadsEnabled" class="top-upload" to="/upload"
                         ><Plus :size="17" /><span>Upload video</span></RouterLink
                     >
                     <template v-if="session.user">

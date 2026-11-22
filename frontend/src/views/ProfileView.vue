@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Camera, UserRound } from '@lucide/vue'
 import { friendlyError, request } from '../api.js'
-import { session } from '../state.js'
+import { features, session } from '../state.js'
 import AuthorVideos from '../components/AuthorVideos.vue'
 import SubscribeButton from '../components/SubscribeButton.vue'
 
@@ -21,6 +21,7 @@ const avatarVersion = ref(0)
 const coverVersion = ref(0)
 const bioDialog = ref(null)
 const isOwner = computed(() => session.user && Number(route.params.id) === session.user.id)
+const canUploadImages = computed(() => isOwner.value && features.profileImageUploadsEnabled)
 const avatarUrl = computed(() => profile.value?.avatarUrl ? `${profile.value.avatarUrl}?v=${avatarVersion.value}` : null)
 const coverUrl = computed(() => profile.value?.coverUrl ? `${profile.value.coverUrl}?v=${coverVersion.value}` : null)
 
@@ -115,16 +116,16 @@ async function changeImage(event, kind) {
         <template v-else-if="profile">
             <div class="profile-cover">
                 <img v-if="coverUrl" :src="coverUrl" alt="" />
-                <label v-if="isOwner" class="profile-cover-edit" title="Change cover picture">
+                <label v-if="canUploadImages" class="profile-cover-edit" title="Change cover picture">
                     <span class="profile-cover-overlay" aria-hidden="true"><Camera :size="30" /></span>
                     <input type="file" accept="image/jpeg,image/png" :disabled="busy" aria-label="Change cover picture" @change="changeImage($event, 'cover')" />
                 </label>
             </div>
             <div class="profile-heading">
-                <label class="profile-avatar" :class="{ 'profile-avatar-editable': isOwner }">
+                <label class="profile-avatar" :class="{ 'profile-avatar-editable': canUploadImages }">
                     <img v-if="avatarUrl" :src="avatarUrl" alt="Profile picture" />
                     <UserRound v-else :size="46" />
-                    <template v-if="isOwner">
+                    <template v-if="canUploadImages">
                         <span class="profile-avatar-overlay" aria-hidden="true"><Camera :size="27" /></span>
                         <input type="file" accept="image/jpeg,image/png" :disabled="busy" aria-label="Change profile picture" @change="changeImage($event, 'avatar')" />
                     </template>

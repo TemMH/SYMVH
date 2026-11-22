@@ -1,0 +1,6 @@
+framework:
+    cache:
+        pools:
+            cache.catalog:
+                adapter: cache.adapter.filesystem
+                provider: null

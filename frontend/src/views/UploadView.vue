@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ArrowRight, CheckCircle2, FileVideo, UploadCloud } from '@lucide/vue'
 import { friendlyError, request, uploadVideo } from '../api.js'
-import { session } from '../state.js'
+import { features, session } from '../state.js'
 
 const title = ref('')
 const description = ref('')
@@ -49,7 +49,7 @@ async function poll(id, version = generation) {
 }
 
 watch(
-    () => session.user?.id,
+    () => features.videoUploadsEnabled ? session.user?.id : null,
     (userId) => {
         clearTimeout(timer)
         generation++
@@ -168,7 +168,7 @@ function startNew() {
 
 <template>
     <div class="upload-page">
-        <div class="upload-title">
+        <div v-if="features.videoUploadsEnabled" class="upload-title">
             <div>
                 <span class="eyebrow muted">YOUR STORIES ON K-PAC</span>
                 <h1>Create a post<span class="heading-dot">.</span></h1>
@@ -176,7 +176,11 @@ function startNew() {
             </div>
             <span class="upload-step">01 — VIDEO</span>
         </div>
-        <div v-if="session.loading" class="empty-state">Checking your session...</div>
+        <div v-if="features.loading || session.loading" class="empty-state">Loading...</div>
+        <div v-else-if="!features.videoUploadsEnabled" class="empty-state upload-empty">
+            <h1>Video uploads are unavailable</h1>
+            <RouterLink class="button button-light" to="/">Browse videos <ArrowRight :size="16" /></RouterLink>
+        </div>
         <div v-else-if="!session.user" class="empty-state upload-empty">
             <span class="empty-icon"><FileVideo :size="24" /></span>
             <h3>Log in first</h3>

@@ -18,7 +18,7 @@ final class SearchTest extends WebTestCase
         $client = static::createClient();
         $container = static::getContainer();
         $offline = new ElasticsearchGateway('http://127.0.0.1:1', 'elastic', 'unused', '', 'test');
-        $container->set(SearchService::class, new SearchService($offline, $container->get(SearchResultRepository::class)));
+        $container->set(SearchService::class, new SearchService(static fn () => $offline, $container->get(SearchResultRepository::class)));
         $client->request('GET', '/api/search?q=test');
         self::assertResponseStatusCodeSame(503);
         self::assertSame('5', $client->getResponse()->headers->get('Retry-After'));

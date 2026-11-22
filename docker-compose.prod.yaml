@@ -17,13 +17,17 @@ services:
     environment: &production_app_environment
       APP_ENV: prod
       APP_DEBUG: '0'
+      VIDEO_ACCEL_ENABLED: ${VIDEO_ACCEL_ENABLED:-1}
+      DEMO_MODE: ${DEMO_MODE:-0}
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET in docker/.env.prod}
       APP_BASE_URL: ${APP_BASE_URL:?Set APP_BASE_URL in docker/.env.prod}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in docker/.env.prod}
       MAILER_DSN: ${MAILER_DSN:?Set MAILER_DSN in docker/.env.prod}
+      MAILER_FROM: ${MAILER_FROM:?Set MAILER_FROM in docker/.env.prod}
       ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:?Set ELASTICSEARCH_URL to an HTTPS Elasticsearch endpoint}
       ELASTICSEARCH_API_KEY: ${ELASTICSEARCH_API_KEY:?Set ELASTICSEARCH_API_KEY}
       RABBITMQ_DSN: ${RABBITMQ_DSN:?Set RABBITMQ_DSN to an AMQPS RabbitMQ endpoint}
+      REDIS_CACHE_DSN: ${REDIS_CACHE_DSN:?Set REDIS_CACHE_DSN to a TLS Redis cache endpoint}
     restart: unless-stopped
 
   video-worker:

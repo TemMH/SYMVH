@@ -28,7 +28,7 @@ final class SendPublicationEmailHandler
                 WHERE n.id = ? AND n.action = 'published' AND n.email_sent_at IS NULL FOR UPDATE OF n
                 SQL, [$message->notificationId]);
             if ($notification === false || !$this->preferences->get((int) $notification['user_id'])['emailEnabled']) return;
-            $this->mailer->send((new Email())->from('no-reply@example.com')->to($notification['email'])
+            $this->mailer->send((new Email())->to($notification['email'])
                 ->subject('New video from a creator you follow')
                 ->text($notification['content_snapshot']."\n\nWatch on K-PAC: ".rtrim($this->baseUrl, '/').'/video/'.$notification['content_id']));
             $this->db->executeStatement("UPDATE user_notification SET email_sent_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC' WHERE id = ?", [$message->notificationId]);

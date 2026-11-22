@@ -170,13 +170,13 @@ nelmio_api_doc:
                                         email: { type: string, format: email }
                                         password: { type: string, format: password, description: '12–72 bytes' }
                     responses:
-                        201: { description: Account created; a verification email is sent }
+                        201: { description: Account created. The emailVerificationRequired field indicates whether a verification email was sent. }
                         409: { description: Email is already registered }
                         422: { description: Invalid email or password }
             /api/login:
                 post:
                     tags: [Authentication]
-                    summary: Log in with a verified account
+                    summary: Log in (email verification is required outside demo mode)
                     requestBody:
                         required: true
                         content:

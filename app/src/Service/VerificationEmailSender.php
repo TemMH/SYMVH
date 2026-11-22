@@ -21,7 +21,6 @@ final class VerificationEmailSender
     {
         $url = rtrim($this->baseUrl, '/').'/api/verify-email?token='.rawurlencode($token);
         $email = (new Email())
-            ->from('no-reply@example.com')
             ->to($user->getEmail())
             ->subject('Confirm your email')
             ->text("Confirm your email using this link (valid for 24 hours):\n\n".$url);

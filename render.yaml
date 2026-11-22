@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: symvh
+    runtime: docker
+    plan: free
+    dockerfilePath: ./docker/php/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: APP_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Local playback benchmark</title>
+    <style>
+        body { margin: 2rem auto; padding: 0 1rem; max-width: 42rem; font: 1rem system-ui; color-scheme: dark; }
+        form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+        input { width: 8rem; }
+        video { display: block; margin-top: 1rem; width: 100%; aspect-ratio: 16 / 9; background: #111; }
+        pre { white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+    <h1>Local playback benchmark</h1>
+    <p>Use a published video. Keep this tab active while the first 10 seconds of media play.</p>
+    <form>
+        <label>Video ID <input name="videoId" inputmode="numeric" pattern="[1-9][0-9]*" required></label>
+        <button disabled>Run benchmark</button>
+    </form>
+    <video aria-label="Benchmark video" preload="none" muted playsinline></video>
+    <pre role="status"></pre>
+
+    <script type="module">
+        const form = document.querySelector('form')
+        const button = form.querySelector('button')
+        const video = document.querySelector('video')
+        const status = document.querySelector('[role="status"]')
+
+        if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+            status.textContent = 'Open this page on your local development server.'
+        } else if (!video.requestVideoFrameCallback) {
+            status.textContent = 'This browser cannot measure when the first video frame is presented.'
+        } else {
+            button.disabled = false
+        }
+
+        form.addEventListener('submit', async event => {
+            event.preventDefault()
+            const id = new FormData(form).get('videoId')
+            button.disabled = true
+            status.textContent = 'Measuring playback…'
+
+            try {
+                const runId = crypto.randomUUID()
+                const result = await measure(`/api/catalog/videos/${id}/play?benchmark=${runId}`)
+                status.textContent = JSON.stringify({ videoId: id, ...result }, null, 2)
+            } catch (error) {
+                status.textContent = `Run failed: ${error.message}`
+            } finally {
+                button.disabled = false
+            }
+        })
+
+        async function measure(url) {
+            const mediaSeconds = 10
+            const events = new AbortController()
+            const options = { signal: events.signal }
+            const startedAt = performance.now()
+            let firstFrameAt = null
+            let waitingSince = null
+            let rebufferCount = 0
+            let rebufferMs = 0
+            let frameCallback
+            let timeout
+
+            try {
+                return await new Promise((resolve, reject) => {
+                    timeout = setTimeout(() => reject(new Error('Playback took more than 30 seconds.')), 30_000)
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.hidden) reject(new Error('Keep the benchmark tab active during the run.'))
+                    }, options)
+                    video.addEventListener('error', () => {
+                        reject(new Error('Could not play the video. Check that it is published and ready.'))
+                    }, options)
+                    video.addEventListener('waiting', () => {
+                        if (firstFrameAt !== null) waitingSince ??= performance.now()
+                    }, options)
+                    video.addEventListener('playing', () => {
+                        if (waitingSince === null) return
+                        rebufferCount++
+                        rebufferMs += performance.now() - waitingSince
+                        waitingSince = null
+                    }, options)
+                    video.addEventListener('ended', () => {
+                        reject(new Error('Choose a video longer than 10 seconds.'))
+                    }, options)
+
+                    const trackFrame = (now, frame) => {
+                        firstFrameAt ??= now
+                        if (frame.mediaTime >= mediaSeconds) {
+                            resolve({
+                                mediaSeconds,
+                                firstFrameMs: Math.round(firstFrameAt - startedAt),
+                                rebufferCount,
+                                rebufferMs: Math.round(rebufferMs),
+                            })
+                            return
+                        }
+                        frameCallback = video.requestVideoFrameCallback(trackFrame)
+                    }
+
+                    video.src = url
+                    frameCallback = video.requestVideoFrameCallback(trackFrame)
+                    video.play().catch(reject)
+                })
+            } finally {
+                events.abort()
+                clearTimeout(timeout)
+                video.cancelVideoFrameCallback(frameCallback)
+                video.pause()
+                video.removeAttribute('src')
+                video.load()
+            }
+        }
+    </script>
+</body>
+</html>
