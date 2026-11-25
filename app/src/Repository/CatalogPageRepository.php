@@ -16,10 +16,11 @@ final class CatalogPageRepository
     }
 
     /** @return list<int> */
-    public function ids(int $limit, ?int $before, ?string $category, ?int $authorId): array
+    public function ids(int $limit, ?int $before, ?string $category, ?int $authorId, bool $shorts = false): array
     {
         $sql = "SELECT id FROM video WHERE is_public = true AND status = 'ready' AND moderated_at IS NULL";
         $params = [];
+        if ($shorts) { $sql .= ' AND show_in_shorts'; }
         if ($before !== null) { $sql .= ' AND id < :before'; $params['before'] = $before; }
         if ($category !== null) { $sql .= ' AND category = :category'; $params['category'] = $category; }
         if ($authorId !== null) { $sql .= ' AND owner_id = :author'; $params['author'] = $authorId; }

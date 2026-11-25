@@ -8,7 +8,7 @@ use Symfony\Component\Process\Process;
 
 final class VideoProcessor
 {
-    public function inspect(string $path): ?int
+    public function inspect(string $path): ?float
     {
         $process = new Process(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', $path]);
         $process->setTimeout(60);
@@ -26,7 +26,7 @@ final class VideoProcessor
         if (!$hasVideo || !is_numeric($duration) || (float) $duration <= 0 || (float) $duration > 900) {
             return null;
         }
-        return (int) ceil((float) $duration);
+        return (float) $duration;
     }
 
     public function transcode(string $path): void

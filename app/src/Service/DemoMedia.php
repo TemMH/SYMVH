@@ -16,7 +16,7 @@ final class DemoMedia
         private readonly Filesystem $files,
     ) {}
 
-    /** @return array{filename: string, duration: int, bytes: int} */
+    /** @return array{filename: string, duration: float, bytes: int} */
     public function video(string $slug, string $gradient, string $colors): array
     {
         $filename = $this->name('video-'.$slug).'.bin';

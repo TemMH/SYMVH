@@ -242,6 +242,8 @@ nelmio_api_doc:
                 get:
                     tags: [Videos]
                     summary: Browse public videos
+                    parameters:
+                        - { name: shorts, in: query, description: Set to 1 for short videos only, schema: { type: integer, enum: [1] } }
                     responses:
                         200: { description: Public video catalog }
             /api/videos:
@@ -268,12 +270,36 @@ nelmio_api_doc:
                         401: { description: Authentication required }
                         403: { description: Invalid CSRF token }
                         422: { description: Invalid title or video file }
+            /api/videos/{id}/publication:
+                post:
+                    tags: [Videos]
+                    summary: Publish a processed video
+                    security: [{ SessionCookie: [] }]
+                    parameters:
+                        - { name: id, in: path, required: true, schema: { type: integer } }
+                        - { name: X-CSRF-Token, in: header, required: true, description: videoCsrfToken from GET /api/me, schema: { type: string } }
+                    requestBody:
+                        content:
+                            application/json:
+                                schema:
+                                    type: object
+                                    properties:
+                                        showInShorts: { type: boolean, description: Include the same video in Shorts if it is under 60 seconds }
+                    responses:
+                        200: { description: Video published }
+                        409: { description: Video is not ready }
+                        422: { description: Shorts selection is invalid or the video is too long }
             /api/catalog/videos/{id}/comments:
                 get:
                     tags: [Interactions]
                     summary: List comments on a public video
+                    parameters:
+                        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest], default: newest } }
+                        - { name: before, in: query, description: Use nextBefore from the previous page when sorting newest first, schema: { type: integer, minimum: 1 } }
+                        - { name: after, in: query, description: Use nextAfter from the previous page when sorting oldest first, schema: { type: integer, minimum: 1 } }
                     responses:
                         200: { description: Comments and pagination cursor }
+                        400: { description: Invalid sort or pagination }
                         404: { description: Video not found }
                 post:
                     tags: [Interactions]
@@ -291,7 +317,7 @@ nelmio_api_doc:
                                     properties:
                                         body: { type: string, maxLength: 2000 }
                     responses:
-                        201: { description: Comment created }
+                        201: { description: Comment created and returned in the comment field }
                         401: { description: Authentication required }
                         403: { description: Invalid CSRF token }
                         429: { description: Too many comments }

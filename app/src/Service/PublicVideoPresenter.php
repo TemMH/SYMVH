@@ -19,6 +19,7 @@ final class PublicVideoPresenter
             'description' => $video->getDescription(),
             'category' => $video->getCategory(),
             'durationSeconds' => $video->getDurationSeconds(),
+            'showInShorts' => $video->showInShorts(),
             'viewCount' => $video->getViewCount(),
             'author' => ['id' => $author->getId(), 'displayName' => $author->getDisplayName()],
             'playUrl' => '/api/catalog/videos/'.$video->getId().'/play',

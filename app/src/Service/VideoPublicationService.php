@@ -14,13 +14,13 @@ final class VideoPublicationService
 {
     public function __construct(private readonly EntityManagerInterface $em, private readonly VideoStorage $storage, private readonly MessageBusInterface $bus, private readonly VideoPublicationRepository $publications) {}
 
-    public function publish(Video $video): bool
+    public function publish(Video $video, ?bool $showInShorts = null): bool
     {
-        return $this->em->getConnection()->transactional(function () use ($video): bool {
+        return $this->em->getConnection()->transactional(function () use ($video, $showInShorts): bool {
             $this->publications->lockVideo($video->getId());
             $this->em->refresh($video);
             if ($video->getStatus() !== 'ready' || $this->storage->playbackPath($video->getStoredFilename()) === null) return false;
-            $video->publish();
+            $video->publish($showInShorts);
             $this->em->flush();
             $publicationId = $this->publications->recordFirst($video->getId());
             if ($publicationId !== null) $this->bus->dispatch(new NotifyVideoSubscribers($publicationId));

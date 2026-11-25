@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { ArrowRight, Film, RefreshCw } from '@lucide/vue'
 import { friendlyError, request } from '../api.js'
 import { features, session } from '../state.js'
+import PublishVideoButton from '../components/PublishVideoButton.vue'
 
 const videos = ref([])
 const nextBefore = ref(null)
@@ -80,7 +81,7 @@ async function saveDetails(video) {
     }
 }
 
-async function perform(video, action) {
+async function perform(video, action, showInShorts) {
     if (!session.user || busyId.value !== null) return
     const userId = session.user.id
     busyId.value = video.id
@@ -88,12 +89,14 @@ async function perform(video, action) {
     try {
         const method = action === 'withdraw' ? 'DELETE' : 'POST'
         const endpoint = action === 'retry' ? 'retry' : 'publication'
-        const result = await request(`/api/videos/${video.id}/${endpoint}`, { method, token: session.user.videoCsrfToken })
+        const result = await request(`/api/videos/${video.id}/${endpoint}`, {
+            method, token: session.user.videoCsrfToken, body: action === 'publish' ? { showInShorts } : undefined,
+        })
         if (session.user?.id !== userId) return
         const current = videos.value.find(item => item.id === video.id)
         if (current) Object.assign(current, result)
     } catch (error) {
-        if (session.user?.id === userId) actionError.value = friendlyError(error)
+        if (session.user?.id === userId) actionError.value = action === 'publish' && error.status === 422 ? error.message : friendlyError(error)
     } finally {
         busyId.value = null
     }
@@ -125,7 +128,8 @@ async function perform(video, action) {
                         <div class="my-video-actions">
                             <button class="button button-outline compact" :disabled="busyId !== null" @click="edit(video)">Edit details</button>
                             <RouterLink v-if="video.isPublic" class="button button-outline compact" :to="`/video/${video.id}`">View</RouterLink>
-                            <button v-if="video.status === 'ready'" class="button button-outline compact" :disabled="busyId !== null" @click="perform(video, video.isPublic ? 'withdraw' : 'publish')">{{ video.isPublic ? 'Unpublish' : 'Publish' }}</button>
+                            <button v-if="video.isPublic && video.status === 'ready'" class="button button-outline compact" :disabled="busyId !== null" @click="perform(video, 'withdraw')">Unpublish</button>
+                            <PublishVideoButton v-else-if="video.status === 'ready'" :video="video" :disabled="busyId !== null" compact @publish="perform(video, 'publish', $event)" />
                             <button v-if="['invalid', 'failed', 'validated'].includes(video.status)" class="button button-outline compact" :disabled="busyId !== null" @click="perform(video, 'retry')">Retry processing</button>
                         </div>
                         <form v-if="editingId === video.id" class="profile-form video-edit-form" @submit.prevent="saveDetails(video)">
