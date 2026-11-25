@@ -84,16 +84,36 @@ final class VideoEngagementController
                 $retryAfter = max(1, $limit->getRetryAfter()->getTimestamp() - time());
                 return new JsonResponse(['error' => 'Too many comments'], 429, ['Retry-After' => (string) $retryAfter]);
             }
-            $this->engagement->addComment($id, $userId, trim($data['body']));
-            return new JsonResponse(['created' => true], 201);
+            $row = $this->engagement->addComment($id, $userId, trim($data['body']));
+            $row['display_name'] = $user->getDisplayName();
+            return new JsonResponse(['created' => true, 'comment' => self::presentComment($row)], 201);
         }
-        $before = $request->query->all()['before'] ?? null;
-        if ($before !== null && (!is_string($before) || !ctype_digit($before) || (int) $before < 1 || (int) $before > 2147483647)) return new JsonResponse(['error' => 'Invalid pagination'], 400);
-        $rows = $this->engagement->comments($id, 21, $before === null ? null : (int) $before);
+        $query = $request->query->all();
+        $sort = $query['sort'] ?? 'newest';
+        if ($sort !== 'newest' && $sort !== 'oldest') return new JsonResponse(['error' => 'Invalid comment sort'], 400);
+        $oldestFirst = $sort === 'oldest';
+        $cursor = $query[$oldestFirst ? 'after' : 'before'] ?? null;
+        if (isset($query[$oldestFirst ? 'before' : 'after']) || ($cursor !== null && (!is_string($cursor) || !ctype_digit($cursor) || (int) $cursor < 1 || (int) $cursor > 2147483647))) return new JsonResponse(['error' => 'Invalid pagination'], 400);
+        $rows = $this->engagement->comments($id, 21, $cursor === null ? null : (int) $cursor, $oldestFirst);
         $hasMore = count($rows) > 20;
         if ($hasMore) array_pop($rows);
-        $items = array_map(static fn (array $row): array => ['id' => (int) $row['id'], 'body' => $row['body'], 'createdAt' => str_replace(' ', 'T', $row['created_at']).'Z', 'author' => ['id' => (int) $row['author_id'], 'displayName' => $row['display_name']]], $rows);
-        return new JsonResponse(['items' => $items, 'nextBefore' => $hasMore ? $items[array_key_last($items)]['id'] : null]);
+        $items = array_map(self::presentComment(...), $rows);
+        $nextCursor = $oldestFirst ? 'nextAfter' : 'nextBefore';
+        return new JsonResponse(['items' => $items, $nextCursor => $hasMore ? $items[array_key_last($items)]['id'] : null]);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array{id: int, body: string, createdAt: string, author: array{id: int, displayName: ?string}}
+     */
+    private static function presentComment(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'body' => (string) $row['body'],
+            'createdAt' => str_replace(' ', 'T', (string) $row['created_at']).'Z',
+            'author' => ['id' => (int) $row['author_id'], 'displayName' => $row['display_name'] === null ? null : (string) $row['display_name']],
+        ];
     }
 
     #[Route('/api/catalog/videos/{id}/comments/{commentId}', name: 'api_video_delete_comment', requirements: ['id' => '\d+', 'commentId' => '\d+'], methods: ['DELETE'])]

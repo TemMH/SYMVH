@@ -139,6 +139,6 @@ final class VideoController
 
     private function data(Video $video): array
     {
-        return ['id' => $video->getId(), 'title' => $video->getTitle(), 'description' => $video->getDescription(), 'category' => $video->getCategory(), 'status' => $video->getStatus(), 'durationSeconds' => $video->getDurationSeconds(), 'isPublic' => $video->isPublic()];
+        return ['id' => $video->getId(), 'title' => $video->getTitle(), 'description' => $video->getDescription(), 'category' => $video->getCategory(), 'status' => $video->getStatus(), 'durationSeconds' => $video->getDurationSeconds(), 'isPublic' => $video->isPublic(), 'showInShorts' => $video->showInShorts(), 'canShowInShorts' => $video->canShowInShorts()];
     }
 }

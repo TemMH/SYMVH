@@ -8,7 +8,7 @@ export const features = reactive({
     passwordResetEnabled: false,
     loading: true,
 })
-export const player = reactive({ video: null })
+export const player = reactive({ video: null, nextShort: null })
 
 export async function refreshFeatures() {
     try {

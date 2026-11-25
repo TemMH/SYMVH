@@ -11,6 +11,7 @@ const route = useRoute()
 const router = useRouter()
 const sessionError = ref(false)
 const notificationCenter = ref(null)
+const mediaElements = new Map()
 let playbackProgress = { playedSeconds: 0, lastPosition: null }
 let viewSent = false
 let viewSending = false
@@ -21,8 +22,24 @@ let viewTimer = null
 const activeWatch = computed(
     () => route.name === 'watch' && Number(route.params.id) === player.video?.id,
 )
+const activeShort = computed(() => route.name === 'shorts' && player.video?.showInShorts === true)
+const playerVideos = computed(() => {
+    if (!player.video) return []
+    const next = player.nextShort
+    return activeShort.value && next && next.id !== player.video.id ? [player.video, next] : [player.video]
+})
 
-watch(() => player.video?.id, () => {
+function rememberMedia(id, element) {
+    if (element) mediaElements.set(id, element)
+    else mediaElements.delete(id)
+}
+
+watch(() => player.video?.id, (_, previousId) => {
+    const previous = mediaElements.get(previousId)
+    if (previous && route.name === 'shorts') {
+        previous.pause()
+        if (previous.currentTime > 0) previous.currentTime = 0
+    }
     playbackProgress = { playedSeconds: 0, lastPosition: null }
     viewSent = false
     viewSending = false
@@ -30,6 +47,19 @@ watch(() => player.video?.id, () => {
     viewStarting = false
     viewRetryAt = 0
     clearTimeout(viewTimer)
+}, { flush: 'sync' })
+watch(() => player.video?.id, id => {
+    if (activeShort.value) mediaElements.get(id)?.play().catch(() => {})
+}, { flush: 'post' })
+watch(playerVideos, (videos, previous) => {
+    for (const { id } of previous) {
+        if (videos.some(video => video.id === id)) continue
+        const element = mediaElements.get(id)
+        if (!element) continue
+        element.pause()
+        element.removeAttribute('src')
+        element.load()
+    }
 })
 onBeforeUnmount(() => clearTimeout(viewTimer))
 
@@ -73,10 +103,11 @@ async function confirmView(current) {
 
 async function recordPlayback(event) {
     const video = event.target
+    const current = player.video
     playbackProgress = advancePlayback(playbackProgress, { position: video.currentTime, duration: video.duration, paused: video.paused, seeking: video.seeking, playbackRate: video.playbackRate })
     if (!player.video || viewSent) return
     if (!viewToken) await startView()
-    if (playbackProgress.reached && viewToken) await confirmView(player.video)
+    if (playbackProgress.reached && viewToken) await confirmView(current)
 }
 
 onMounted(async () => {
@@ -116,7 +147,7 @@ async function logout() {
                 >
                     <Compass :size="21" /><span>Explore</span>
                 </RouterLink>
-                <button class="rail-link future-nav" disabled title="Short videos — coming soon" aria-label="Short videos — coming soon"><GalleryVertical :size="21" /></button>
+                <RouterLink to="/shorts" class="rail-link" :class="{ active: route.name === 'shorts' }" title="Short videos" aria-label="Short videos"><GalleryVertical :size="21" /><span>Shorts</span></RouterLink>
                 <button class="rail-link future-nav" disabled title="Photos — coming soon" aria-label="Photos — coming soon"><Images :size="21" /></button>
                 <button class="rail-link future-nav" disabled title="Messages — coming soon" aria-label="Messages — coming soon"><MessageCircle :size="21" /></button>
                 <RouterLink to="/studio" class="rail-link" :class="{ active: ['studio', 'my-videos'].includes(route.name) }" title="Creator studio" aria-label="Creator studio"><Film :size="21" /><span>Studio</span></RouterLink>
@@ -165,14 +196,14 @@ async function logout() {
                 Could not connect to the server. Check your connection and refresh the page.
             </p>
 
-            <main class="content" :class="{ 'watch-content': route.name === 'watch' }">
+            <main class="content" :class="{ 'watch-content': route.name === 'watch', 'shorts-content': route.name === 'shorts' }">
                 <section
-                    v-show="player.video && (route.name !== 'watch' || activeWatch)"
+                    v-show="player.video && (route.name !== 'watch' || activeWatch) && (route.name !== 'shorts' || activeShort)"
                     class="player"
-                    :class="{ 'player-mini': !activeWatch }"
+                    :class="{ 'player-mini': !activeWatch && !activeShort, 'player-short': activeShort }"
                     aria-label="Video player"
                 >
-                    <div v-if="!activeWatch" class="mini-header">
+                    <div v-if="!activeWatch && !activeShort" class="mini-header">
                         <RouterLink :to="`/video/${player.video?.id}`">{{
                             player.video?.title
                         }}</RouterLink>
@@ -185,21 +216,26 @@ async function logout() {
                         </button>
                     </div>
                     <video
-                        v-if="player.video"
-                        :key="player.video.id"
-                        :src="player.video.playUrl"
-                        controls
-                        autoplay
+                        v-for="video in playerVideos"
+                        v-show="video.id === player.video?.id"
+                        :key="video.id"
+                        :ref="element => rememberMedia(video.id, element)"
+                        :src="video.playUrl"
+                        :poster="activeShort ? video.thumbnailUrl : undefined"
+                        :muted="activeShort"
+                        :preload="activeShort ? 'auto' : undefined"
+                        :controls="video.id === player.video?.id"
+                        :autoplay="video.id === player.video?.id"
                         playsinline
-                        @play="startView"
-                        @timeupdate="recordPlayback"
-                        @seeked="playbackProgress.lastPosition = null"
+                        @play="video.id === player.video?.id && startView()"
+                        @timeupdate="video.id === player.video?.id && recordPlayback($event)"
+                        @seeked="video.id === player.video?.id && (playbackProgress.lastPosition = null)"
                     />
                 </section>
                 <RouterView />
             </main>
 
-            <footer class="footer">
+            <footer v-if="route.name !== 'shorts'" class="footer">
                 <span>K-PAC © 2026</span
                 ><span class="footer-message"
                     >A place for stories worth sharing. <ArrowUpRight :size="14" />

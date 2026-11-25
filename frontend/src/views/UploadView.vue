@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ArrowRight, CheckCircle2, FileVideo, UploadCloud } from '@lucide/vue'
 import { friendlyError, request, uploadVideo } from '../api.js'
 import { features, session } from '../state.js'
+import PublishVideoButton from '../components/PublishVideoButton.vue'
 
 const title = ref('')
 const description = ref('')
@@ -132,7 +133,7 @@ async function submit() {
     }
 }
 
-async function action(path) {
+async function action(path, showInShorts) {
     if (!video.value || !session.user) return
     busy.value = true
     error.value = ''
@@ -140,14 +141,15 @@ async function action(path) {
         const result = await request(`/api/videos/${video.value.id}/${path}`, {
             method: 'POST',
             token: session.user.videoCsrfToken,
+            body: path === 'publication' ? { showInShorts } : undefined,
         })
-        if (path === 'publication') video.value.isPublic = result.isPublic
+        if (path === 'publication') Object.assign(video.value, result)
         else {
             video.value = result
             poll(result.id)
         }
     } catch (caught) {
-        error.value = friendlyError(caught)
+        error.value = path === 'publication' && caught.status === 422 ? caught.message : friendlyError(caught)
     } finally {
         busy.value = false
     }
@@ -204,17 +206,18 @@ function startNew() {
             </p>
             <p v-if="video.isPublic" class="success-box">
                 Your video is published and available in the catalog.
+                <RouterLink v-if="video.showInShorts" to="/shorts">It also appears in Shorts.</RouterLink>
             </p>
             <p v-if="error" class="form-error" role="alert">{{ error }}</p>
             <div class="result-actions">
-                <button
+                <PublishVideoButton
                     v-if="video.status === 'ready' && !video.isPublic"
-                    class="button button-light"
+                    :key="video.id"
+                    :video="video"
                     :disabled="busy"
-                    @click="action('publication')"
-                >
-                    Publish <ArrowRight :size="16" /></button
-                ><RouterLink
+                    @publish="action('publication', $event)"
+                />
+                <RouterLink
                     v-if="video.isPublic"
                     class="button button-light"
                     :to="`/video/${video.id}`"

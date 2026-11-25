@@ -45,18 +45,25 @@ final class VideoEngagementRepository
         }
     }
 
-    public function comments(int $videoId, int $limit, ?int $before): array
+    public function comments(int $videoId, int $limit, ?int $cursor, bool $oldestFirst): array
     {
         $sql = 'SELECT c.id, c.body, c.created_at, u.id AS author_id, u.display_name FROM video_comment c JOIN app_user u ON u.id = c.author_id WHERE c.video_id = :video AND c.moderated_at IS NULL';
         $params = ['video' => $videoId];
-        if ($before !== null) { $sql .= ' AND c.id < :before'; $params['before'] = $before; }
-        $sql .= ' ORDER BY c.id DESC LIMIT '.(int) $limit;
+        if ($cursor !== null) {
+            $sql .= $oldestFirst ? ' AND c.id > :cursor' : ' AND c.id < :cursor';
+            $params['cursor'] = $cursor;
+        }
+        $sql .= ($oldestFirst ? ' ORDER BY c.id ASC' : ' ORDER BY c.id DESC').' LIMIT '.(int) $limit;
         return $this->db->fetchAllAssociative($sql, $params);
     }
 
-    public function addComment(int $videoId, int $userId, string $body): void
+    /** @return array<string, mixed> */
+    public function addComment(int $videoId, int $userId, string $body): array
     {
-        $this->db->executeStatement("INSERT INTO video_comment (video_id, author_id, body, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP AT TIME ZONE 'UTC')", [$videoId, $userId, $body]);
+        $comment = $this->db->fetchAssociative("INSERT INTO video_comment (video_id, author_id, body, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP AT TIME ZONE 'UTC') RETURNING id, body, created_at, author_id", [$videoId, $userId, $body]);
+        if ($comment === false) throw new \LogicException('The inserted comment was not returned');
+
+        return $comment;
     }
 
     public function deleteComment(int $videoId, int $commentId, int $userId, bool $isOwner): bool

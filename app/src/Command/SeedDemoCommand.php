@@ -113,7 +113,7 @@ final class SeedDemoCommand extends Command
         return $author;
     }
 
-    private function addVideo(User $author, string $title, string $description, VideoCategory $category, string $filename, int $duration): void
+    private function addVideo(User $author, string $title, string $description, VideoCategory $category, string $filename, float $duration): void
     {
         $existing = $this->em->getRepository(Video::class)->findOneBy(['storedFilename' => $filename]);
         if ($existing !== null) {

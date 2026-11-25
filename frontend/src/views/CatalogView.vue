@@ -92,7 +92,7 @@ watch(category, () => load())
                     <span class="eyebrow muted">WATCH AND DISCOVER</span>
                     <h2>Videos for you<span class="heading-dot">.</span></h2>
                 </div>
-                <span class="section-side">THE K-PAC COLLECTION <ArrowRight :size="15" /></span>
+                <RouterLink to="/shorts" class="text-action">Short videos <ArrowRight :size="15" /></RouterLink>
             </div>
             <div class="filters" aria-label="Video categories">
                 <button

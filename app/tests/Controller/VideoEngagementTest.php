@@ -40,6 +40,44 @@ final class VideoEngagementTest extends WebTestCase
         $client->request('POST', '/api/catalog/videos/'.$id.'/views', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode(['token' => $token], JSON_THROW_ON_ERROR));
     }
 
+    public function testCommentsCanBePagedInBothOrders(): void
+    {
+        $client = static::createClient();
+        $db = static::getContainer()->get(Connection::class);
+        $email = bin2hex(random_bytes(12)).'@example.org';
+        $db->insert('app_user', ['email' => $email, 'password' => 'fixture', 'is_verified' => true]);
+        $author = (int) $db->fetchOne('SELECT id FROM app_user WHERE email = ?', [$email]);
+
+        try {
+            $video = (int) $db->fetchOne("INSERT INTO video (owner_id, title, stored_filename, status, is_public) VALUES (?, 'Video', ?, 'ready', true) RETURNING id", [$author, bin2hex(random_bytes(16)).'.bin']);
+            $ids = [];
+            for ($index = 0; $index < 22; ++$index) {
+                $ids[] = (int) $db->fetchOne('INSERT INTO video_comment (video_id, author_id, body, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP) RETURNING id', [$video, $author, 'Comment '.$index]);
+            }
+            $url = '/api/catalog/videos/'.$video.'/comments';
+            foreach ([
+                [$url, 'before', 'nextBefore', array_reverse($ids)],
+                [$url.'?sort=oldest', 'after', 'nextAfter', $ids],
+            ] as [$firstPage, $parameter, $nextField, $expected]) {
+                $client->request('GET', $firstPage);
+                self::assertResponseIsSuccessful();
+                $page = $this->payload($client);
+                self::assertSame(array_slice($expected, 0, 20), array_column($page['items'], 'id'));
+                self::assertSame($expected[19], $page[$nextField]);
+
+                $separator = $parameter === 'after' ? '&' : '?';
+                $client->request('GET', $firstPage.$separator.$parameter.'='.$page[$nextField]);
+                self::assertResponseIsSuccessful();
+                $page = $this->payload($client);
+                self::assertSame(array_slice($expected, 20), array_column($page['items'], 'id'));
+                self::assertNull($page[$nextField]);
+            }
+        } finally {
+            $db->executeStatement('DELETE FROM video WHERE owner_id = ?', [$author]);
+            $db->executeStatement('DELETE FROM app_user WHERE id = ?', [$author]);
+        }
+    }
+
     public function testViewsLikesAndCommentsRespectVisibilityAndPermissions(): void
     {
         $client = static::createClient();
@@ -138,9 +176,11 @@ final class VideoEngagementTest extends WebTestCase
             self::assertResponseStatusCodeSame(422);
             $client->request('POST', '/api/catalog/videos/'.$id.'/comments', server: $headers, content: '{"body":"Hello"}');
             self::assertResponseStatusCodeSame(201);
+            $created = $this->payload($client);
             $client->request('GET', '/api/catalog/videos/'.$id.'/comments');
             $comments = $this->payload($client);
             self::assertSame('Hello', $comments['items'][0]['body']);
+            self::assertSame(['created' => true, 'comment' => $comments['items'][0]], $created);
             $commentId = $comments['items'][0]['id'];
             $client->request('DELETE', '/api/catalog/videos/'.$id.'/likes', server: $headers);
             self::assertSame(['count' => 0, 'liked' => false], $this->payload($client));

@@ -23,6 +23,12 @@ class Video
     #[ORM\Column(nullable: true)]
     private ?int $durationSeconds = null;
 
+    #[ORM\Column(nullable: true)]
+    private ?int $durationMilliseconds = null;
+
+    #[ORM\Column(options: ['default' => false])]
+    private bool $showInShorts = false;
+
     #[ORM\Column(options: ['default' => false])]
     private bool $isPublic = false;
 
@@ -52,6 +58,13 @@ class Video
     public function getDescription(): ?string { return $this->description; }
     public function getCategory(): ?string { return $this->category; }
     public function isPublic(): bool { return $this->isPublic; }
+    public function showInShorts(): bool { return $this->showInShorts; }
+    public function canShowInShorts(): bool
+    {
+        return $this->status === 'ready'
+            && $this->durationSeconds !== null
+            && ($this->durationMilliseconds ?? $this->durationSeconds * 1000) < 60_000;
+    }
     public function getViewCount(): int { return $this->viewCount; }
     public function updateDetails(string $title, ?string $description, ?string $category): void
     {
@@ -59,10 +72,23 @@ class Video
         $this->description = $description;
         $this->category = $category;
     }
-    public function publish(): void { $this->isPublic = true; }
+    public function publish(?bool $showInShorts = null): void
+    {
+        $showInShorts ??= $this->showInShorts;
+        if ($showInShorts && !$this->canShowInShorts()) {
+            throw new \DomainException('Only videos under 60 seconds can appear in Shorts.');
+        }
+        $this->showInShorts = $showInShorts;
+        $this->isPublic = true;
+    }
     public function withdraw(): void { $this->isPublic = false; }
     public function markProcessing(): void { $this->status = 'processing'; }
-    public function markReady(int $seconds): void { $this->status = 'ready'; $this->durationSeconds = $seconds; }
+    public function markReady(float $seconds): void
+    {
+        $this->status = 'ready';
+        $this->durationSeconds = (int) ceil($seconds);
+        $this->durationMilliseconds = (int) floor($seconds * 1000);
+    }
     public function markInvalid(): void { $this->status = 'invalid'; $this->durationSeconds = null; }
     public function markFailed(): void { $this->status = 'failed'; $this->durationSeconds = null; }
     public function markQueued(): void { $this->status = 'queued'; $this->durationSeconds = null; }

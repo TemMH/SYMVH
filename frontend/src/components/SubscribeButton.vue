@@ -4,7 +4,7 @@ import { Check, Plus, UsersRound } from '@lucide/vue'
 import { request, friendlyError } from '../api.js'
 import { session } from '../state.js'
 
-const props = defineProps({ authorId: { type: Number, required: true }, redirect: { type: String, required: true } })
+const props = defineProps({ authorId: { type: Number, required: true }, redirect: { type: String, required: true }, iconOnly: Boolean })
 const emit = defineEmits(['change'])
 const subscribed = ref(false)
 const friends = ref(false)
@@ -53,9 +53,14 @@ async function toggle() {
 </script>
 
 <template>
-    <div v-if="session.user?.id !== authorId" class="subscribe-control">
-        <button v-if="session.user" class="button button-outline compact" :disabled="busy || loading || !known" :aria-pressed="subscribed" :title="subscribed ? 'Unsubscribe' : 'Subscribe'" @click="toggle"><UsersRound v-if="friends" :size="16" /><Check v-else-if="subscribed" :size="16" /><Plus v-else :size="16" />{{ friends ? 'Friends' : subscribed ? 'Subscribed' : 'Subscribe' }}</button>
-        <RouterLink v-else-if="!session.loading" class="button button-outline compact" :to="{ name: 'login', query: { redirect } }"><Plus :size="16" />Subscribe</RouterLink>
+    <div v-if="session.user?.id !== authorId" class="subscribe-control" :class="{ 'subscribe-icon-only': iconOnly }">
+        <button v-if="session.user" class="button button-outline compact" :disabled="busy || loading || !known" :aria-pressed="subscribed" :aria-label="subscribed ? 'Unsubscribe' : 'Subscribe'" :title="subscribed ? 'Unsubscribe' : 'Subscribe'" @click="toggle"><UsersRound v-if="friends" :size="16" /><Check v-else-if="subscribed" :size="16" /><Plus v-else :size="16" /><span v-if="!iconOnly">{{ friends ? 'Friends' : subscribed ? 'Subscribed' : 'Subscribe' }}</span></button>
+        <RouterLink v-else-if="!session.loading" class="button button-outline compact" aria-label="Log in to subscribe" title="Subscribe" :to="{ name: 'login', query: { redirect } }"><Plus :size="16" /><span v-if="!iconOnly">Subscribe</span></RouterLink>
         <p v-if="error" class="form-error" role="alert">{{ error }} <button class="text-action" :disabled="busy || loading" @click="retryKey++">Try again</button></p>
     </div>
 </template>
+
+<style scoped>
+.subscribe-icon-only { position: relative; flex: none; }
+.subscribe-icon-only .form-error { position: absolute; bottom: 100%; right: 0; width: max-content; max-width: 220px; }
+</style>

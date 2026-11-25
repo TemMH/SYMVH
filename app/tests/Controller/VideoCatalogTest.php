@@ -211,6 +211,20 @@ final class VideoCatalogTest extends WebTestCase
             self::assertResponseStatusCodeSame(403);
             $client->request('POST', '/api/videos/'.$id.'/publication', server: ['HTTP_X_CSRF_TOKEN' => $me['videoCsrfToken']]);
             self::assertResponseIsSuccessful();
+            $publicationUrl = '/api/videos/'.$id.'/publication';
+            $shortsUrl = '/api/catalog/videos?shorts=1&author='.$ownerId;
+            $publicationHeaders = ['HTTP_X_CSRF_TOKEN' => $me['videoCsrfToken'], 'CONTENT_TYPE' => 'application/json'];
+            $client->request('GET', $shortsUrl);
+            self::assertJsonStringEqualsJsonString('{"items":[],"nextBefore":null}', (string) $client->getResponse()->getContent());
+            $db->executeStatement('UPDATE video SET duration_seconds = 60, duration_milliseconds = 60000 WHERE id = ?', [$id]);
+            $client->request('POST', $publicationUrl, server: $publicationHeaders, content: '{"showInShorts":true}');
+            self::assertResponseStatusCodeSame(422);
+            $db->executeStatement('UPDATE video SET duration_milliseconds = 59999 WHERE id = ?', [$id]);
+            $client->request('POST', $publicationUrl, server: $publicationHeaders, content: '{"showInShorts":true}');
+            self::assertResponseIsSuccessful();
+            $client->request('GET', $shortsUrl);
+            self::assertResponseIsSuccessful();
+            self::assertSame($id, json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['items'][0]['id']);
             $client->restart();
 
             $client->request('GET', '/api/catalog/videos?limit=1');
@@ -248,6 +262,8 @@ final class VideoCatalogTest extends WebTestCase
             self::assertResponseStatusCodeSame(404);
             $client->request('GET', '/api/catalog/videos/'.$id.'/thumbnail');
             self::assertResponseStatusCodeSame(404);
+            $client->request('GET', $shortsUrl);
+            self::assertJsonStringEqualsJsonString('{"items":[],"nextBefore":null}', (string) $client->getResponse()->getContent());
         } finally {
             $db->executeStatement('DELETE FROM video WHERE id = ?', [$id]);
             $db->executeStatement('DELETE FROM app_user WHERE id = ?', [$ownerId]);

@@ -20,9 +20,9 @@ final class CatalogService
         #[Autowire('%env(bool:CATALOG_CACHE_ENABLED)%')] private readonly bool $cacheEnabled = true,
     ) {}
 
-    public function page(int $limit, ?int $before, ?string $category, ?int $authorId): array
+    public function page(int $limit, ?int $before, ?string $category, ?int $authorId, bool $shorts = false): array
     {
-        $ids = $this->pageIds($limit, $before, $category, $authorId);
+        $ids = $this->pageIds($limit, $before, $category, $authorId, $shorts);
         $hasMore = count($ids) > $limit;
         if ($hasMore) array_pop($ids);
         // Cache contains only membership IDs. Visibility and display data remain current.
@@ -30,22 +30,22 @@ final class CatalogService
         $items = [];
         foreach ($ids as $id) {
             $video = $videos[$id] ?? null;
-            if ($video === null || ($category !== null && $video->getCategory() !== $category) || ($authorId !== null && $video->getOwner()->getId() !== $authorId)) continue;
+            if ($video === null || ($shorts && !$video->showInShorts()) || ($category !== null && $video->getCategory() !== $category) || ($authorId !== null && $video->getOwner()->getId() !== $authorId)) continue;
             $items[] = $this->presenter->data($video);
         }
         return ['items' => $items, 'nextBefore' => $hasMore ? $ids[array_key_last($ids)] : null];
     }
 
-    private function pageIds(int $limit, ?int $before, ?string $category, ?int $authorId): array
+    private function pageIds(int $limit, ?int $before, ?string $category, ?int $authorId, bool $shorts): array
     {
         if (!$this->cacheEnabled) {
-            return $this->pages->ids($limit + 1, $before, $category, $authorId);
+            return $this->pages->ids($limit + 1, $before, $category, $authorId, $shorts);
         }
 
-        $key = 'page_'.$this->pages->revision().'_'.hash('sha256', json_encode([$limit, $before, $category, $authorId], JSON_THROW_ON_ERROR));
-        return $this->cache->get($key, function (ItemInterface $item) use ($limit, $before, $category, $authorId): array {
+        $key = 'page_'.$this->pages->revision().'_'.hash('sha256', json_encode([$limit, $before, $category, $authorId, $shorts], JSON_THROW_ON_ERROR));
+        return $this->cache->get($key, function (ItemInterface $item) use ($limit, $before, $category, $authorId, $shorts): array {
             $item->expiresAfter(60);
-            return $this->pages->ids($limit + 1, $before, $category, $authorId);
+            return $this->pages->ids($limit + 1, $before, $category, $authorId, $shorts);
         });
     }
 }

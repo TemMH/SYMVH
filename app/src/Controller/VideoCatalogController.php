@@ -41,13 +41,15 @@ final class VideoCatalogController
         $beforeValue = $params['before'] ?? null;
         $category = $params['category'] ?? null;
         $author = $params['author'] ?? null;
+        $shorts = $params['shorts'] ?? null;
         if (!is_string($limitValue) || !ctype_digit($limitValue) || (int) $limitValue < 1 || (int) $limitValue > 50
             || ($beforeValue !== null && (!is_string($beforeValue) || !ctype_digit($beforeValue) || (int) $beforeValue < 1))
             || ($category !== null && (!is_string($category) || VideoCategory::tryFrom($category) === null))
+            || ($shorts !== null && $shorts !== '1')
             || ($author !== null && (!is_string($author) || !ctype_digit($author) || (int) $author < 1 || (int) $author > 2147483647))) {
             return new JsonResponse(['error' => 'Invalid pagination'], 400);
         }
-        return new JsonResponse($this->catalog->page((int) $limitValue, $beforeValue === null ? null : (int) $beforeValue, $category, $author === null ? null : (int) $author));
+        return new JsonResponse($this->catalog->page((int) $limitValue, $beforeValue === null ? null : (int) $beforeValue, $category, $author === null ? null : (int) $author, $shorts === '1'));
     }
 
     #[Route('/api/catalog/categories', name: 'api_video_categories', methods: ['GET'])]
@@ -107,9 +109,27 @@ final class VideoCatalogController
         }
         if ($request->isMethod('DELETE')) {
             $this->publication->withdraw($video);
-        } elseif (!$this->publication->publish($video)) {
-            return new JsonResponse(['error' => 'Video is not ready'], 409);
+        } else {
+            $showInShorts = null;
+            if ($request->getContent() !== '') {
+                try {
+                    $body = json_decode($request->getContent(), false, flags: JSON_THROW_ON_ERROR);
+                } catch (\JsonException) {
+                    return new JsonResponse(['error' => 'Invalid JSON'], 400);
+                }
+                if (!is_object($body) || (property_exists($body, 'showInShorts') && !is_bool($body->showInShorts))) {
+                    return new JsonResponse(['error' => 'Invalid Shorts visibility option'], 422);
+                }
+                $showInShorts = $body->showInShorts ?? null;
+            }
+            try {
+                if (!$this->publication->publish($video, $showInShorts)) {
+                    return new JsonResponse(['error' => 'Video is not ready'], 409);
+                }
+            } catch (\DomainException $error) {
+                return new JsonResponse(['error' => $error->getMessage()], 422);
+            }
         }
-        return new JsonResponse(['id' => $video->getId(), 'isPublic' => $video->isPublic()]);
+        return new JsonResponse(['id' => $video->getId(), 'isPublic' => $video->isPublic(), 'showInShorts' => $video->showInShorts()]);
     }
 }
